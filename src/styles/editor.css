@@ -155,7 +155,9 @@
   overflow: hidden;
 }
 [data-preset="paper"] .devforge-editor .bn-block-content[data-content-type="codeBlock"] {
-  background: #2b241c !important;
+  background: var(--surface-2) !important;
+  border-color: var(--line-strong);
+  box-shadow: none;
 }
 .devforge-editor .bn-block-content[data-content-type="codeBlock"] > pre {
   padding: 16px 18px;
@@ -166,7 +168,15 @@
   tab-size: 2;
 }
 [data-preset="paper"] .devforge-editor .bn-block-content[data-content-type="codeBlock"] > pre {
-  color: #f3e8d4;
+  color: var(--text-soft);
+}
+[data-preset="paper"] .devforge-editor .bn-block-content[data-content-type="quote"] blockquote {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  color: var(--muted);
+}
+[data-preset="paper"] .devforge-editor .bn-block-content[data-content-type="quote"] blockquote .bn-inline-content {
+  color: var(--muted);
+  font-family: var(--font-display);
 }
 .devforge-editor .bn-block-content[data-content-type="codeBlock"] > div > select {
   color: var(--faint);
