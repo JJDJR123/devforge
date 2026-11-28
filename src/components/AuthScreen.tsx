@@ -1,25 +1,25 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowRight,
-  Boxes,
-  Cloud,
+  ArrowDown,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
   LockKeyhole,
   ShieldCheck,
-  Sparkles,
   Terminal,
   UserRound,
 } from 'lucide-react';
+import { api } from '../api';
 import { useApp } from '../state/AppContext';
-import { BrandLockup, BrandMark } from './BrandMark';
 import { getErrorMessage } from '../utils';
+import type { PublicBootstrap } from '../types';
 
 type Mode = 'setup' | 'login';
+
+const INTRO_MS = 2600;
 
 export function AuthScreen({
   mode,
@@ -41,7 +41,41 @@ export function AuthScreen({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [showResetHint, setShowResetHint] = useState(false);
+  const [pub, setPub] = useState<PublicBootstrap | null>(null);
+  const userRef = useRef<HTMLInputElement | null>(null);
   const isSetup = mode === 'setup';
+
+  useEffect(() => {
+    if (isSetup) return;
+    let alive = true;
+    api.publicBootstrap()
+      .then((data) => { if (alive) setPub(data); })
+      .catch(() => { /* 私密站点没有公开内容 */ });
+    return () => { alive = false; };
+  }, [isSetup]);
+
+  // 开场动画播完自动上拉
+  useEffect(() => {
+    if (isSetup) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById('gate')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, INTRO_MS);
+    return () => window.clearTimeout(timer);
+  }, [isSetup]);
+
+  useEffect(() => {
+    if (isSetup) return;
+    const timer = window.setTimeout(() => userRef.current?.focus({ preventScroll: true }), INTRO_MS + 700);
+    return () => window.clearTimeout(timer);
+  }, [isSetup]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      document.documentElement.style.setProperty('--sy', String(window.scrollY));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -65,6 +99,11 @@ export function AuthScreen({
         setError('两次输入的密码不一致。');
         return;
       }
+    } else {
+      if (!username.trim() || !password) {
+        setError('请输入用户名和密码。');
+        return;
+      }
     }
 
     setBusy(true);
@@ -82,57 +121,79 @@ export function AuthScreen({
     }
   }
 
-  return (
-    <div className="auth-layout">
-      <AuthVisual />
-      <div className="auth-panel">
-        <div className="auth-mobile-brand">
-          <BrandLockup compact />
-        </div>
-        <div className="auth-card">
-          <div className="auth-kicker">
-            <span className={isSetup ? 'status-dot is-warm' : 'status-dot'} />
-            {isSetup ? 'FIRST BOOT · 首次初始化' : allowGuest ? 'ADMIN / GUEST · 选择进入方式' : 'ADMIN · 管理员登录'}
-          </div>
-          <h2>{isSetup ? '点火，建立你的学习舱' : allowGuest ? '进入学习舱' : '欢迎回来'}</h2>
-          <p className="auth-lead">
-            {isSetup
-              ? '这是第一次启动。设置一个管理员账号，之后所有电脑都用它登录。'
-              : allowGuest
-                ? '管理员登录后可以编辑和管理内容；没有账号，直接以游客身份浏览公开内容。'
-                : '登录管理端，继续搭建你的独立游戏开发知识库。'}
-          </p>
+  const tagline = pub?.site?.tagline || '把想做的游戏，拆成今天能完成的一步。';
 
-          <form className="auth-form" onSubmit={submit}>
+  return (
+    <div className={isSetup ? 'site is-setup' : 'site'}>
+      {!isSetup ? (
+        <section className="intro" aria-label="开场动画">
+          <div className="intro-stage">
+            <svg className="intro-mark" viewBox="0 0 132 132" role="presentation">
+              <rect className="im-rule" x="6" y="6" width="120" height="120" />
+              <rect className="im-rule im-rule-2" x="26" y="26" width="80" height="80" />
+              <path className="im-stroke" d="M26 66 H106" />
+              <path className="im-stroke im-late" d="M66 26 V106" />
+              <rect className="im-block" x="46" y="46" width="40" height="40" />
+            </svg>
+            <h1 className="intro-title">
+              {'DEVFORGE'.split('').map((ch, index) => (
+                <span key={`${ch}-${index}`} style={{ animationDelay: `${260 + index * 55}ms` }}>{ch}</span>
+              ))}
+            </h1>
+            <p className="intro-sub">{tagline}</p>
+            <div className="intro-progress"><i /></div>
+            <button
+              type="button"
+              className="intro-skip"
+              onClick={() => document.getElementById('gate')?.scrollIntoView({ behavior: 'smooth' })}
+            >
+              跳过 <ArrowDown size={13} />
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="gate" id="gate">
+        <div className="gate-inner">
+          <div className="gate-head">
+            <span className="gate-kicker">{isSetup ? 'FIRST BOOT' : 'ADMIN'}</span>
+            <h2>{isSetup ? '建立你的学习舱' : '进入学习舱'}</h2>
+            <p>
+              {isSetup
+                ? '这是第一次启动。设置管理员账号后，这台服务器就归你了。'
+                : '管理员登录后可编辑内容；没有账号，也可以以游客身份浏览公开页面。'}
+            </p>
+          </div>
+
+          <form className="gate-form" onSubmit={submit}>
             {isSetup ? (
-              <label className="field">
-                <span className="field-label"><KeyRound size={14} /> 首次启动口令</span>
+              <label className="g-field">
+                <span>首次启动口令</span>
                 <input
                   value={token}
                   onChange={(event) => setToken(event.target.value)}
                   placeholder="在服务器日志或 data/setup-token.txt 中"
                   autoComplete="one-time-code"
                   spellCheck={false}
-                  autoFocus
                 />
               </label>
             ) : null}
 
-            <label className="field">
-              <span className="field-label"><UserRound size={14} /> 用户名</span>
+            <label className="g-field">
+              <span><UserRound size={13} /> 用户名</span>
               <input
+                ref={userRef}
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
                 placeholder="你的用户名"
                 autoComplete="username"
                 spellCheck={false}
-                autoFocus={!isSetup}
               />
             </label>
 
-            <label className="field">
-              <span className="field-label"><LockKeyhole size={14} /> 密码</span>
-              <span className="password-wrap">
+            <label className="g-field">
+              <span><LockKeyhole size={13} /> 密码</span>
+              <span className="g-pw">
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
@@ -140,20 +201,15 @@ export function AuthScreen({
                   placeholder={isSetup ? '至少 8 个字符' : '输入密码'}
                   autoComplete={isSetup ? 'new-password' : 'current-password'}
                 />
-                <button
-                  type="button"
-                  className="password-toggle"
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? '隐藏密码' : '显示密码'}
-                >
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label="显示密码">
+                  {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                 </button>
               </span>
             </label>
 
             {isSetup ? (
-              <label className="field">
-                <span className="field-label"><ShieldCheck size={14} /> 确认密码</span>
+              <label className="g-field">
+                <span><ShieldCheck size={13} /> 确认密码</span>
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={confirmPassword}
@@ -164,121 +220,51 @@ export function AuthScreen({
               </label>
             ) : null}
 
-            {error ? (
-              <div className="form-error" role="alert">
-                <AlertCircle size={16} />
-                <span>{error}</span>
-              </div>
-            ) : null}
+            {error ? <div className="g-error" role="alert"><AlertCircle size={14} /> {error}</div> : null}
 
-            <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
-              {busy ? <Loader2 size={17} className="spin" /> : null}
-              {busy ? '正在进入…' : isSetup ? '建立学习舱' : allowGuest ? '管理员登录' : '进入学习舱'}
-              {!busy ? <ArrowRight size={17} /> : null}
+            <button type="submit" className="g-submit" disabled={busy}>
+              {busy ? <Loader2 size={15} className="spin" /> : null}
+              {busy ? '正在进入…' : isSetup ? '建立学习舱' : '管理员登录'}
             </button>
           </form>
 
-          {allowGuest && !isSetup ? (
-            <div className="auth-guest-entry">
-              <span>没有管理员账号？</span>
-              <button type="button" className="btn btn-ghost" onClick={onGuest}>
-                <Eye size={16} /> 以游客身份进入
-              </button>
-              <Link className="link-button auth-apply-link" to="/apply">申请成员账号</Link>
-            </div>
+          {!isSetup && allowGuest ? (
+            <button type="button" className="g-guest" onClick={onGuest}>
+              <Eye size={14} /> 以游客身份浏览公开页面
+            </button>
           ) : null}
 
-          {!isSetup && !allowGuest ? (
-            <div className="auth-guest-entry">
-              <Link className="link-button" to="/apply">申请成员账号</Link>
-            </div>
-          ) : null}
+          <div className="gate-foot">
+            {!isSetup ? (
+              <>
+                <button type="button" className="link-button" onClick={() => setShowResetHint((value) => !value)}>
+                  忘记密码？
+                </button>
+                <Link className="link-button" to="/apply">申请成员账号</Link>
+              </>
+            ) : (
+              <span className="gate-hint">
+                <Terminal size={12} /> 口令在 <code>data/setup-token.txt</code>
+              </span>
+            )}
+          </div>
 
-          {isSetup ? (
-            <div className="auth-hint">
-              <Terminal size={15} />
+          {showResetHint ? (
+            <div className="g-hint">
+              <Terminal size={13} />
               <span>
-                找不到口令？在服务器运行 <code>docker compose logs app</code>，或查看
-                <code>data/setup-token.txt</code>。
+                在服务器执行 <code>sudo runuser -u devforge -- /opt/node/bin/node /opt/devforge/server/reset-password.js &lt;用户名&gt; 新密码</code>
               </span>
             </div>
-          ) : (
-            <div className="auth-login-foot">
-              <button type="button" className="link-button" onClick={() => setShowResetHint((value) => !value)}>
-                忘记密码？
-              </button>
-              {showResetHint ? (
-                <div className="auth-hint">
-                  <Terminal size={15} />
-                  <span>
-                    在服务器执行 <code>sudo runuser -u devforge -- /opt/node/bin/node /opt/devforge/server/reset-password.js &lt;用户名&gt; 新密码</code>
-                  </span>
-                </div>
-              ) : null}
-            </div>
-          )}
-        </div>
+          ) : null}
 
-        <div className="auth-legal">
-          <ShieldCheck size={13} /> 单管理员 · 游客只读 · 成员申请制 · 数据保存在你自己的服务器
           {icp?.number ? (
-            <a href={icp.link || 'https://beian.miit.gov.cn/'} target="_blank" rel="noreferrer">
+            <a className="gate-icp" href={icp.link || 'https://beian.miit.gov.cn/'} target="_blank" rel="noreferrer">
               {icp.number}
             </a>
           ) : null}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function AuthVisual() {
-  return (
-    <div className="auth-visual">
-      <div className="auth-visual-grid" aria-hidden="true" />
-      <div className="auth-visual-top">
-        <BrandLockup />
-        <div className="auth-build-tag">BUILD 1.0 / SELF HOSTED</div>
-      </div>
-
-      <div className="auth-hero">
-        <span className="eyebrow"><Sparkles size={13} /> YOUR PRIVATE GAME DEV WORKBENCH</span>
-        <h1>
-          把想做的游戏，
-          <br />
-          拆成今天能完成的<span>一步</span>。
-        </h1>
-        <p>
-          不是又一份课程表。模块、页面、灵感、代码和截图，
-          都放进一个可以自由搭建的个人学习舱。
-        </p>
-        <div className="auth-features">
-          <span><Boxes size={15} /> 自由积木编辑</span>
-          <span><Cloud size={15} /> 自动保存</span>
-          <span><ShieldCheck size={15} /> 私有部署</span>
-        </div>
-      </div>
-
-      <div className="auth-terminal" aria-hidden="true">
-        <div className="terminal-head">
-          <span /><span /><span />
-          <em>devforge@studio:~</em>
-        </div>
-        <div className="terminal-body">
-          <div><b>$</b> boot devforge</div>
-          <div><i>[ok]</i> sqlite database connected</div>
-          <div><i>[ok]</i> theme engine loaded <u>forge</u></div>
-          <div><i>[ok]</i> block editor armed</div>
-          <div><i>[ok]</i> autosave standing by</div>
-          <div className="terminal-cursor"><b>&gt;</b> ready to build your game <span /></div>
-        </div>
-      </div>
-
-      <div className="auth-visual-foot">
-        <BrandMark size={26} />
-        <span>做小，做完，再做下一个。</span>
-        <span className="auth-foot-code">DF-001</span>
-      </div>
+      </section>
     </div>
   );
 }
