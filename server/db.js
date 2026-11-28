@@ -1456,21 +1456,47 @@ const DEFAULT_SITE = {
   name: 'DEVFORGE',
   tagline: '独立游戏开发学习舱',
   logoUrl: '',
+  copy: {
+    loginKicker: 'ADMIN',
+    loginTitle: '进入学习舱',
+    loginDescription: '管理员登录后可编辑内容；没有账号，也可以以游客身份浏览公开页面。',
+    publicTitle: '公开学习记录',
+    publicDescription: '把想做的游戏，拆成今天能完成的一步。',
+  },
 };
 
 export function getSiteSettings() {
   const stored = getSetting('site', {});
-  return { ...DEFAULT_SITE, ...(stored && typeof stored === 'object' ? stored : {}) };
+  const site = stored && typeof stored === 'object' ? stored : {};
+  return {
+    ...DEFAULT_SITE,
+    ...site,
+    copy: {
+      ...DEFAULT_SITE.copy,
+      ...(site.copy && typeof site.copy === 'object' ? site.copy : {}),
+    },
+  };
 }
 
 export function updateSiteSettings(patch) {
   const current = getSiteSettings();
+  const copy = patch.copy && typeof patch.copy === 'object' ? patch.copy : {};
   const next = {
     name: typeof patch.name === 'string' ? patch.name.trim().slice(0, 40) : current.name,
     tagline: typeof patch.tagline === 'string' ? patch.tagline.trim().slice(0, 100) : current.tagline,
     logoUrl: typeof patch.logoUrl === 'string' ? patch.logoUrl.trim().slice(0, 500) : current.logoUrl,
+    copy: {
+      loginKicker: typeof copy.loginKicker === 'string' ? copy.loginKicker.trim().slice(0, 40) : current.copy.loginKicker,
+      loginTitle: typeof copy.loginTitle === 'string' ? copy.loginTitle.trim().slice(0, 60) : current.copy.loginTitle,
+      loginDescription: typeof copy.loginDescription === 'string' ? copy.loginDescription.trim().slice(0, 240) : current.copy.loginDescription,
+      publicTitle: typeof copy.publicTitle === 'string' ? copy.publicTitle.trim().slice(0, 60) : current.copy.publicTitle,
+      publicDescription: typeof copy.publicDescription === 'string' ? copy.publicDescription.trim().slice(0, 240) : current.copy.publicDescription,
+    },
   };
   if (!next.name) next.name = DEFAULT_SITE.name;
+  for (const key of Object.keys(DEFAULT_SITE.copy)) {
+    if (!next.copy[key]) next.copy[key] = DEFAULT_SITE.copy[key];
+  }
   return setSetting('site', next);
 }
 

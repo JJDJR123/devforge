@@ -26,6 +26,10 @@ export function PublicSiteHome({ onLogin }: { onLogin: () => void }) {
   const modules = pub?.modules || [];
   const siteName = pub?.site?.name || 'DEVFORGE';
   const tagline = pub?.site?.tagline || '把想做的游戏，拆成今天能完成的一步。';
+  const copy = pub?.site?.copy || {
+    publicTitle: '公开学习记录',
+    publicDescription: '把想做的游戏，拆成今天能完成的一步。',
+  };
 
   const pagesByModule = useMemo(() => {
     const map = new Map<string, typeof pages>();
@@ -88,8 +92,8 @@ export function PublicSiteHome({ onLogin }: { onLogin: () => void }) {
       </nav>
 
       <div className="site-lede">
-        <span><strong>{modules.length}</strong> 个模块 · <strong>{pages.length}</strong> 篇公开笔记</span>
-        <span>{formatNumber(pub.stats.chars)} 字 · 最近更新 {formatRelativeTime(pub.stats.updatedAt)}</span>
+        <span><strong>{copy.publicTitle}</strong> {copy.publicDescription}</span>
+        <span>{modules.length} 个模块 · {pages.length} 篇笔记 · {formatNumber(pub.stats.chars)} 字</span>
       </div>
 
       <main className="site-body">

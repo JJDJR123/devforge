@@ -1,10 +1,26 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, Search, Settings } from 'lucide-react';
+import {
+  BookOpen,
+  Briefcase,
+  Images,
+  LayoutDashboard,
+  Megaphone,
+  Menu,
+  MessageCircle,
+  Search,
+  Settings,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { SearchDialog } from './SearchDialog';
+import { UpdateModal } from './UpdateModal';
 import { Avatar } from './Avatar';
 import { AIAssistant } from './AIAssistant';
+import { useApp } from '../state/AppContext';
+import { hasUnseenUpdates, markUpdatesSeen } from '../updates';
+import { cn, isApplePlatform } from '../utils';
 import { Dashboard } from '../views/Dashboard';
 import { ModuleView } from '../views/ModuleView';
 import { PageView } from '../views/PageView';
@@ -15,8 +31,6 @@ import { PortfolioView } from '../views/PortfolioView';
 import { AccountAdminView } from '../views/AccountAdminView';
 import { ChatView } from '../views/ChatView';
 import { FriendsView } from '../views/FriendsView';
-import { useApp } from '../state/AppContext';
-import { cn, isApplePlatform } from '../utils';
 
 export function Shell() {
   const { data } = useApp();
@@ -24,7 +38,23 @@ export function Shell() {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [updatesOpen, setUpdatesOpen] = useState(false);
+  const [updateUnread, setUpdateUnread] = useState(() => hasUnseenUpdates('admin'));
   const searchShortcut = isApplePlatform() ? '⌘ K' : 'Ctrl K';
+  const navItems = [
+    { label: '总览', path: '/', icon: LayoutDashboard },
+    { label: '设置', path: '/settings', icon: Settings },
+    { label: '知识库', path: '/kb', icon: BookOpen },
+    { label: '素材库', path: '/assets', icon: Images },
+    { label: '作品集', path: '/portfolio', icon: Briefcase },
+    { label: '账号管理', path: '/accounts', icon: Users },
+    { label: '聊天室', path: '/chat', icon: MessageCircle },
+    { label: '好友', path: '/friends', icon: UserRound },
+  ];
+  const isNavActive = (path: string) => path === '/'
+    ? location.pathname === '/'
+    : location.pathname.startsWith(path);
+  const isAccountsActive = ['/accounts', '/requests', '/invites', '/mailbox'].some((path) => location.pathname.startsWith(path));
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -94,6 +124,39 @@ export function Shell() {
             </div>
           </div>
 
+          <nav className="topbar-nav" aria-label="后台导航">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = item.path === '/accounts' ? isAccountsActive : isNavActive(item.path);
+              return (
+                <button
+                  key={item.path}
+                  type="button"
+                  className={cn('topbar-nav-item', active && 'is-active')}
+                  onClick={() => navigate(item.path)}
+                  title={item.label}
+                  aria-label={item.label}
+                >
+                  <Icon size={13} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="topbar-nav-item"
+              onClick={() => {
+                setUpdatesOpen(true);
+                setUpdateUnread(false);
+                markUpdatesSeen('admin');
+              }}
+            >
+              <Megaphone size={13} />
+              <span>更新公告</span>
+              {updateUnread ? <em>NEW</em> : null}
+            </button>
+          </nav>
+
           <button type="button" className="topbar-search" onClick={() => setSearchOpen(true)}>
             <Search size={15} />
             <span>搜索</span>
@@ -145,6 +208,7 @@ export function Shell() {
       </div>
 
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <UpdateModal open={updatesOpen} role="admin" onClose={() => setUpdatesOpen(false)} />
       <AIAssistant />
     </div>
   );

@@ -2503,6 +2503,11 @@ svg { display: block; }
 .account-logout { align-self: flex-start; margin-top: 20px; }
 
 .site-form { display: flex; flex-direction: column; gap: 13px; max-width: 620px; }
+.site-copy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 760px; margin-bottom: 14px; }
+.site-copy-grid .site-copy-wide { grid-column: 1 / -1; }
+.site-copy-grid textarea { width: 100%; resize: vertical; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; font-size: 11px; line-height: 1.6; outline: 0; }
+.site-copy-grid textarea:focus { border-color: var(--accent-line); }
+@media (max-width: 700px) { .site-copy-grid { grid-template-columns: 1fr; } .site-copy-grid .site-copy-wide { grid-column: auto; } }
 .site-brand-preview {
   display: flex;
   align-items: center;

@@ -3,8 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
-  BookOpen,
-  Briefcase,
   ChevronDown,
   ChevronRight,
   Cloud,
@@ -12,20 +10,14 @@ import {
   FolderPlus,
   Globe2,
   GripVertical,
-  Images,
-  LayoutDashboard,
   Lock,
   LogOut,
-  Megaphone,
-  MessageCircle,
   MoreHorizontal,
   Pencil,
   Plus,
   Search,
   Settings,
   Trash2,
-  UserRound,
-  Users,
   X,
 } from 'lucide-react';
 import { api } from '../api';
@@ -37,8 +29,6 @@ import { ModuleIconContent } from './ModuleIcon';
 import { Avatar } from './Avatar';
 import { DropdownMenu, type MenuItem } from './DropdownMenu';
 import { ModuleDialog } from './ModuleDialog';
-import { UpdateModal } from './UpdateModal';
-import { hasUnseenUpdates, markUpdatesSeen } from '../updates';
 import type { Module, PageMeta } from '../types';
 import { cn, getErrorMessage, isApplePlatform } from '../utils';
 
@@ -67,8 +57,6 @@ export function Sidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState<Set<string>>(readCollapsed);
-  const [updatesOpen, setUpdatesOpen] = useState(false);
-  const [updateUnread, setUpdateUnread] = useState(() => hasUnseenUpdates('admin'));
   const searchShortcut = isApplePlatform() ? '⌘ K' : 'Ctrl K';
   const [moduleDialog, setModuleDialog] = useState<{
     open: boolean;
@@ -354,85 +342,6 @@ export function Sidebar({
           </button>
         </div>
 
-        <nav className="sidebar-nav" aria-label="主导航">
-          <button
-            type="button"
-            className={cn('nav-item', location.pathname === '/' && 'is-active')}
-            onClick={() => go('/')}
-          >
-            <LayoutDashboard size={17} />
-            <span>总览</span>
-          </button>
-          <button
-            type="button"
-            className={cn('nav-item', location.pathname.startsWith('/settings') && 'is-active')}
-            onClick={() => go('/settings')}
-          >
-            <Settings size={17} />
-            <span>设置</span>
-          </button>
-          <button
-            type="button"
-            className="nav-item nav-item-update"
-            onClick={() => {
-              setUpdatesOpen(true);
-              setUpdateUnread(false);
-              markUpdatesSeen('admin');
-            }}
-          >
-            <Megaphone size={17} />
-            <span>更新公告</span>
-            {updateUnread ? <em>NEW</em> : null}
-          </button>
-          <button
-            type="button"
-            className={cn('nav-item', location.pathname.startsWith('/kb') && 'is-active')}
-            onClick={() => go('/kb')}
-          >
-            <BookOpen size={17} />
-            <span>知识库</span>
-          </button>
-          <button
-            type="button"
-            className={cn('nav-item', location.pathname.startsWith('/assets') && 'is-active')}
-            onClick={() => go('/assets')}
-          >
-            <Images size={17} />
-            <span>素材库</span>
-          </button>
-          <button
-            type="button"
-            className={cn('nav-item', location.pathname.startsWith('/portfolio') && 'is-active')}
-            onClick={() => go('/portfolio')}
-          >
-            <Briefcase size={17} />
-            <span>作品集</span>
-          </button>
-          <button
-            type="button"
-            className={cn('nav-item', location.pathname.startsWith('/accounts') && 'is-active')}
-            onClick={() => go('/accounts')}
-          >
-            <Users size={17} />
-            <span>账号管理</span>
-          </button>
-          <button
-            type="button"
-            className={cn('nav-item', location.pathname.startsWith('/chat') && 'is-active')}
-            onClick={() => go('/chat')}
-          >
-            <MessageCircle size={17} />
-            <span>聊天室</span>
-          </button>
-          <button
-            type="button"
-            className={cn('nav-item', location.pathname.startsWith('/friends') && 'is-active')}
-            onClick={() => go('/friends')}
-          >
-            <UserRound size={17} />
-            <span>好友</span>
-          </button>
-        </nav>
 
         <div className="sidebar-tree-head">
           <span>我的模块</span>
@@ -516,8 +425,6 @@ export function Sidebar({
         onClose={() => setModuleDialog({ open: false, module: null })}
         onSaved={(saved) => { go(`/module/${saved.id}`); }}
       />
-
-      <UpdateModal open={updatesOpen} role="admin" onClose={() => setUpdatesOpen(false)} />
     </>
   );
 }

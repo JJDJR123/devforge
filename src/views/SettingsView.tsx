@@ -39,7 +39,7 @@ type Tab = 'appearance' | 'site' | 'account' | 'data' | 'about';
 
 const TABS: { id: Tab; label: string; icon: typeof Palette }[] = [
   { id: 'appearance', label: '外观', icon: Palette },
-  { id: 'site', label: '站点', icon: Globe2 },
+  { id: 'site', label: '个人空间', icon: Globe2 },
   { id: 'account', label: '账户', icon: UserRound },
   { id: 'data', label: '数据与备份', icon: HardDrive },
   { id: 'about', label: '关于', icon: Info },
@@ -362,6 +362,13 @@ function SitePanel() {
   const [name, setName] = useState(data?.site.name || 'DEVFORGE');
   const [tagline, setTagline] = useState(data?.site.tagline || '独立游戏开发学习舱');
   const [logoUrl, setLogoUrl] = useState(data?.site.logoUrl || '');
+  const [copy, setCopy] = useState(data?.site.copy || {
+    loginKicker: 'ADMIN',
+    loginTitle: '进入学习舱',
+    loginDescription: '管理员登录后可编辑内容；没有账号，也可以以游客身份浏览公开页面。',
+    publicTitle: '公开学习记录',
+    publicDescription: '把想做的游戏，拆成今天能完成的一步。',
+  });
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -371,7 +378,18 @@ function SitePanel() {
     setName(data.site.name);
     setTagline(data.site.tagline);
     setLogoUrl(data.site.logoUrl);
+    setCopy(data.site.copy || {
+      loginKicker: 'ADMIN',
+      loginTitle: '进入学习舱',
+      loginDescription: '管理员登录后可编辑内容；没有账号，也可以以游客身份浏览公开页面。',
+      publicTitle: '公开学习记录',
+      publicDescription: '把想做的游戏，拆成今天能完成的一步。',
+    });
   }, [data?.site]);
+
+  function setCopyField(field: keyof NonNullable<typeof copy>, value: string) {
+    setCopy((current) => ({ ...current, [field]: value }));
+  }
 
   async function uploadLogo(file: File | undefined) {
     if (!file) return;
@@ -388,15 +406,15 @@ function SitePanel() {
     }
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  async function save(event?: FormEvent) {
+    event?.preventDefault();
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      await api.updateSite({ name: name.trim(), tagline: tagline.trim(), logoUrl });
+      await api.updateSite({ name: name.trim(), tagline: tagline.trim(), logoUrl, copy });
       await refresh();
-      toast('站点名称和图标已更新。', 'success');
+      toast('站点名称、图标和页面文案已更新。', 'success');
     } catch (saveError) {
       setError(getErrorMessage(saveError));
     } finally {
@@ -476,6 +494,44 @@ function SitePanel() {
             {busy ? '保存中…' : '保存站点设置'}
           </button>
         </form>
+      </section>
+
+      <section className="settings-block">
+        <div className="settings-block-head">
+          <div>
+            <span className="eyebrow">PAGE COPY</span>
+            <h2>登录页与公开页文案</h2>
+            <p>保存后立即应用到登录页和公开首页，不需要改代码。</p>
+          </div>
+        </div>
+
+        <div className="site-copy-grid">
+          <label className="field">
+            <span className="field-label">登录页小标题</span>
+            <input value={copy.loginKicker} onChange={(event) => setCopyField('loginKicker', event.target.value)} maxLength={40} placeholder="ADMIN" />
+          </label>
+          <label className="field">
+            <span className="field-label">登录页标题</span>
+            <input value={copy.loginTitle} onChange={(event) => setCopyField('loginTitle', event.target.value)} maxLength={60} placeholder="进入学习舱" />
+          </label>
+          <label className="field site-copy-wide">
+            <span className="field-label">登录页说明</span>
+            <textarea value={copy.loginDescription} onChange={(event) => setCopyField('loginDescription', event.target.value)} maxLength={240} rows={2} />
+          </label>
+          <label className="field">
+            <span className="field-label">公开页标题</span>
+            <input value={copy.publicTitle} onChange={(event) => setCopyField('publicTitle', event.target.value)} maxLength={60} placeholder="公开学习记录" />
+          </label>
+          <label className="field">
+            <span className="field-label">公开页说明</span>
+            <textarea value={copy.publicDescription} onChange={(event) => setCopyField('publicDescription', event.target.value)} maxLength={240} rows={2} />
+          </label>
+        </div>
+
+        <button type="button" className="btn btn-primary" onClick={() => { void save(); }} disabled={busy || !name.trim()}>
+          {busy ? <Loader2 size={16} className="spin" /> : <Check size={16} />}
+          {busy ? '保存中…' : '保存页面文案'}
+        </button>
       </section>
     </div>
   );

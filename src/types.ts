@@ -200,10 +200,19 @@ export type Theme = {
   density: 'comfortable' | 'compact';
 };
 
+export type SiteCopy = {
+  loginKicker: string;
+  loginTitle: string;
+  loginDescription: string;
+  publicTitle: string;
+  publicDescription: string;
+};
+
 export type SiteSettings = {
   name: string;
   tagline: string;
   logoUrl: string;
+  copy: SiteCopy;
 };
 
 export type Module = {

@@ -1186,7 +1186,8 @@ app.put('/api/settings/site', { preHandler: requireAuth }, async (req, reply) =>
   if (logoUrl && !logoUrl.startsWith('/api/assets/') && !logoUrl.startsWith('/api/public/assets/') && !/^https:\/\//i.test(logoUrl)) {
     return fail(reply, 400, 'INVALID_LOGO', '图标地址不正确。');
   }
-  const site = updateSiteSettings({ name, tagline, logoUrl });
+  const copy = body.copy && typeof body.copy === 'object' ? body.copy : {};
+  const site = updateSiteSettings({ name, tagline, logoUrl, copy });
   return { site };
 });
 

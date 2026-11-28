@@ -122,6 +122,7 @@ export function AuthScreen({
   }
 
   const tagline = pub?.site?.tagline || '把想做的游戏，拆成今天能完成的一步。';
+  const copy = pub?.site?.copy;
 
   return (
     <div className={isSetup ? 'site is-setup' : 'site'}>
@@ -156,12 +157,12 @@ export function AuthScreen({
       <section className="gate" id="gate">
         <div className="gate-inner">
           <div className="gate-head">
-            <span className="gate-kicker">{isSetup ? 'FIRST BOOT' : 'ADMIN'}</span>
-            <h2>{isSetup ? '建立你的学习舱' : '进入学习舱'}</h2>
+            <span className="gate-kicker">{isSetup ? 'FIRST BOOT' : (copy?.loginKicker || 'ADMIN')}</span>
+            <h2>{isSetup ? '建立你的学习舱' : (copy?.loginTitle || '进入学习舱')}</h2>
             <p>
               {isSetup
                 ? '这是第一次启动。设置管理员账号后，这台服务器就归你了。'
-                : '管理员登录后可编辑内容；没有账号，也可以以游客身份浏览公开页面。'}
+                : (copy?.loginDescription || '管理员登录后可编辑内容；没有账号，也可以以游客身份浏览公开页面。')}
             </p>
           </div>
 
