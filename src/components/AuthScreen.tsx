@@ -134,7 +134,7 @@ export function AuthScreen({
               <rect className="im-rule" x="6" y="6" width="120" height="120" />
               <rect className="im-seal" x="18" y="18" width="96" height="96" />
               <g className="im-ink">
-                <path d="M38 40h56M43 66h46M64 32v68" />
+                <path d="M32 48 98 38M38 78h62M66 30v74" />
               </g>
             </svg>
             <h1 className="intro-title">

@@ -1655,7 +1655,7 @@ export function getPublicBootstrap() {
 
 export function exportAll() {
   return {
-    app: 'DEVFORGE',
+    app: '大千',
     version: 1,
     exportedAt: now(),
     theme: getTheme(),

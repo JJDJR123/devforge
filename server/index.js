@@ -279,7 +279,7 @@ app.addHook('onSend', async (req, reply, payload) => {
 
 app.get('/api/health', async () => ({
   ok: true,
-  app: 'DEVFORGE',
+  app: '大千',
   version: '1.0.0',
   setupRequired: countUsers() === 0,
 }));

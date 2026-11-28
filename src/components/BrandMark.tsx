@@ -12,7 +12,7 @@ export function BrandMark({ size = 40, className }: { size?: number; className?:
     >
       <rect x="4" y="4" width="56" height="56" rx="3" fill="#a93226" />
       <g fill="none" stroke="#fbf6e9" strokeWidth="4.2" strokeLinecap="square">
-        <path d="M17 21h30M21 34h22M32 15v36" />
+        <path d="M16 24 48 19M18 38h30M32 15v37" />
       </g>
     </svg>
   );

@@ -27,7 +27,7 @@ export function rebuildAILogIndex() {
   const lines = [
     '# AI 对话日志索引',
     '',
-    `> 由 DEVFORGE 自动维护，最后更新：${stamp()}`,
+    `> 由 大千 自动维护，最后更新：${stamp()}`,
     '> 完整对话在同一个目录的 `<conversation-id>.md` 文件里。',
     '',
     '| 会话 | 标题 | 消息数 | 最近更新 |',
