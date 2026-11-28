@@ -434,6 +434,20 @@ function migrate() {
     db.exec('PRAGMA user_version = 19;');
   }
 
+  if (version < 20) {
+    const themeRow = db.prepare("SELECT value FROM settings WHERE key = 'theme'").get();
+    if (themeRow?.value) {
+      try {
+        const theme = JSON.parse(themeRow.value);
+        if (theme?.preset === 'paper' && String(theme.accent || '').toLowerCase() === '#3f7d3a') {
+          db.prepare("UPDATE settings SET value = ?, updated_at = ? WHERE key = 'theme'")
+            .run(JSON.stringify({ ...theme, accent: '#a93226', radius: 4 }), now());
+        }
+      } catch { /* keep malformed theme untouched */ }
+    }
+    db.exec('PRAGMA user_version = 20;');
+  }
+
   const stamp = now();
   db.prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
     .run('theme', JSON.stringify(DEFAULT_THEME), stamp);
