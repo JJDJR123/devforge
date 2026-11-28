@@ -28,7 +28,6 @@ import { cn, formatRelativeTime, getErrorMessage, isApplePlatform } from '../uti
 import { BrandLockup, BrandMark } from '../components/BrandMark';
 import { ModuleIconContent } from '../components/ModuleIcon';
 import { SearchDialog } from '../components/SearchDialog';
-import { PublicHome } from './PublicHome';
 import { MemberHome } from './MemberHome';
 import { GuestPreview } from './GuestPreview';
 import { PublicModule } from './PublicModule';
@@ -62,6 +61,8 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
   const [error, setError] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [updatesOpen, setUpdatesOpen] = useState(false);
+  const [updateUnread, setUpdateUnread] = useState(() => member && hasUnseenUpdates('reader'));
   const searchShortcut = isApplePlatform() ? '⌘ K' : 'Ctrl K';
 
   async function load() {
@@ -154,6 +155,25 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
                 ? '好友'
                 : '总览';
 
+  const topNav = member ? [
+    { label: '公开首页', path: '/', icon: Globe2 },
+    { label: '成员知识库', path: '/kb', icon: BookOpen },
+    ...(FEATURES.memberAssets ? [{ label: '成员素材库', path: '/assets', icon: Images }] : []),
+    { label: '聊天室', path: '/chat', icon: MessageCircle },
+    { label: '信箱', path: '/mailbox', icon: Inbox },
+    { label: '好友', path: '/friends', icon: UserRound },
+  ] : [
+    { label: '公开首页', path: '/', icon: Globe2 },
+    { label: '成员知识库', path: '/kb', icon: Lock },
+    { label: '成员聊天室', path: '/chat', icon: Lock },
+    { label: '站内信箱', path: '/mailbox', icon: Lock },
+    { label: '好友与私信', path: '/friends', icon: Lock },
+  ];
+
+  const isTopActive = (path: string) => path === '/'
+    ? location.pathname === '/'
+    : location.pathname.startsWith(path);
+
   async function handleLogout() {
     await logout();
     navigate('/admin');
@@ -182,6 +202,40 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
               <strong>{title}</strong>
             </div>
           </div>
+
+          <nav className="public-topnav" aria-label="公开导航">
+            {topNav.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.path}
+                  type="button"
+                  className={cn('public-topnav-item', isTopActive(item.path) && 'is-active')}
+                  onClick={() => navigate(item.path)}
+                  title={item.label}
+                >
+                  <Icon size={14} />
+                  <span>{item.label}</span>
+                  {!member ? <em>申请</em> : null}
+                </button>
+              );
+            })}
+            {member ? (
+              <button
+                type="button"
+                className="public-topnav-item"
+                onClick={() => {
+                  setUpdatesOpen(true);
+                  setUpdateUnread(false);
+                  markUpdatesSeen('reader');
+                }}
+              >
+                <Megaphone size={14} />
+                <span>更新公告</span>
+                {updateUnread ? <em>NEW</em> : null}
+              </button>
+            ) : null}
+          </nav>
 
           <button type="button" className="topbar-search" onClick={() => setSearchOpen(true)}>
             <Search size={15} />
@@ -225,9 +279,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
           <Routes>
             <Route
               path="/"
-              element={member
-                ? <MemberHome data={data} onOpenSearch={() => setSearchOpen(true)} />
-                : <PublicHome data={data} onOpenSearch={() => setSearchOpen(true)} />}
+              element={<MemberHome data={data} onOpenSearch={() => setSearchOpen(true)} guest={!member} />}
             />
             <Route path="/module/:moduleId" element={<PublicModule data={data} />} />
             <Route path="/page/:pageId" element={<PublicPage data={data} />} />
@@ -283,8 +335,6 @@ function PublicSidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState<Set<string>>(readCollapsed);
-  const [updatesOpen, setUpdatesOpen] = useState(false);
-  const [updateUnread, setUpdateUnread] = useState(() => member && hasUnseenUpdates('reader'));
   const searchShortcut = isApplePlatform() ? '⌘ K' : 'Ctrl K';
   const modules = useMemo(
     () => [...data.modules].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -418,75 +468,6 @@ function PublicSidebar({
         </button>
       </div>
 
-      <nav className="sidebar-nav" aria-label="公开导航">
-        {member ? (
-          <>
-            <button type="button" className={cn('nav-item', location.pathname.startsWith('/kb') && 'is-active')} onClick={() => go('/kb')}>
-              <BookOpen size={16} />
-              <span>成员知识库</span>
-            </button>
-            {FEATURES.memberAssets ? (
-              <button type="button" className={cn('nav-item', location.pathname.startsWith('/assets') && 'is-active')} onClick={() => go('/assets')}>
-                <Images size={16} />
-                <span>成员素材库</span>
-              </button>
-            ) : null}
-            <button type="button" className={cn('nav-item', location.pathname.startsWith('/chat') && 'is-active')} onClick={() => go('/chat')}>
-              <MessageCircle size={16} />
-              <span>聊天室</span>
-            </button>
-            <button type="button" className={cn('nav-item', location.pathname.startsWith('/mailbox') && 'is-active')} onClick={() => go('/mailbox')}>
-              <Inbox size={16} />
-              <span>信箱</span>
-            </button>
-            <button type="button" className={cn('nav-item', location.pathname.startsWith('/friends') && 'is-active')} onClick={() => go('/friends')}>
-              <UserRound size={16} />
-              <span>好友</span>
-            </button>
-            <button
-              type="button"
-              className="nav-item nav-item-update"
-              onClick={() => {
-                setUpdatesOpen(true);
-                setUpdateUnread(false);
-                markUpdatesSeen('reader');
-              }}
-            >
-              <Megaphone size={16} />
-              <span>更新公告</span>
-              {updateUnread ? <em>NEW</em> : null}
-            </button>
-          </>
-        ) : null}
-        <button type="button" className={cn('nav-item', location.pathname === '/' && 'is-active')} onClick={() => go('/')}>
-          <Globe2 size={16} />
-          <span>公开首页</span>
-        </button>
-        {!member ? (
-          <>
-            <button type="button" className={cn('nav-item is-locked', location.pathname.startsWith('/kb') && 'is-active')} onClick={() => go('/kb')}>
-              <BookOpen size={16} />
-              <span>成员知识库</span>
-              <em>申请</em>
-            </button>
-            <button type="button" className={cn('nav-item is-locked', location.pathname.startsWith('/chat') && 'is-active')} onClick={() => go('/chat')}>
-              <MessageCircle size={16} />
-              <span>成员聊天室</span>
-              <em>申请</em>
-            </button>
-            <button type="button" className={cn('nav-item is-locked', location.pathname.startsWith('/mailbox') && 'is-active')} onClick={() => go('/mailbox')}>
-              <Inbox size={16} />
-              <span>站内信箱</span>
-              <em>申请</em>
-            </button>
-            <button type="button" className={cn('nav-item is-locked', location.pathname.startsWith('/friends') && 'is-active')} onClick={() => go('/friends')}>
-              <UserRound size={16} />
-              <span>好友与私信</span>
-              <em>申请</em>
-            </button>
-          </>
-        ) : null}
-      </nav>
 
       <div className="sidebar-tree-head">
         <span>学习模块</span>
@@ -512,7 +493,6 @@ function PublicSidebar({
           <span>内容由管理员维护</span>
         </div>
       </div>
-      {member ? <UpdateModal open={updatesOpen} role="reader" onClose={() => setUpdatesOpen(false)} /> : null}
     </aside>
   );
 }

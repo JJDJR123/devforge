@@ -7,7 +7,6 @@ import { ApplyScreen } from './components/ApplyScreen';
 import { BootError } from './components/BootError';
 import { Shell } from './components/Shell';
 import { PublicApp } from './public/PublicApp';
-import { PublicSiteHome } from './public/PublicSiteHome';
 import { WorksPage } from './public/WorksPage';
 
 const ENTRY_KEY = 'devforge.entry';
@@ -77,11 +76,7 @@ export function App() {
         />
       );
     }
-    if (entryMode === 'guest') {
-      return location.pathname === '/'
-        ? <PublicSiteHome onLogin={exitGuest} />
-        : <PublicApp onExitGuest={exitGuest} />;
-    }
+    if (entryMode === 'guest') return <PublicApp onExitGuest={exitGuest} />;
     return (
       <AuthScreen
         mode="login"
@@ -95,11 +90,7 @@ export function App() {
     if (isForgePreview) return <Navigate to="/" replace />;
     if (preview && !isAdminEntry) return <PublicApp preview />;
     if (isAdminEntry) return <Shell />;
-    if (entryMode === 'guest') {
-      return location.pathname === '/'
-        ? <PublicSiteHome onLogin={exitGuest} />
-        : <PublicApp onExitGuest={exitGuest} />;
-    }
+    if (entryMode === 'guest') return <PublicApp onExitGuest={exitGuest} />;
     if (entryMode === 'admin') return <Shell />;
     return (
       <AuthScreen

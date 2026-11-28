@@ -18,9 +18,13 @@ function moduleIcon(module: Module) {
 }
 
 /** Reader overview. Same information architecture as the admin Forge home, without write actions. */
-export function MemberHome({ data, onOpenSearch }: { data: PublicBootstrap; onOpenSearch: () => void }) {
+export function MemberHome({ data, onOpenSearch, guest = false }: { data: PublicBootstrap; onOpenSearch: () => void; guest?: boolean }) {
   const navigate = useNavigate();
   const [details, setDetails] = useState<Record<string, PageDetail>>({});
+  const copy = data.site.copy || {
+    publicTitle: '公开学习记录',
+    publicDescription: '把想做的游戏，拆成今天能完成的一步。',
+  };
 
   const modules = useMemo(
     () => [...data.modules].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -55,15 +59,15 @@ export function MemberHome({ data, onOpenSearch }: { data: PublicBootstrap; onOp
     <div className="fd-dashboard">
       <header className="fd-head">
         <div>
-          <span className="fd-eyebrow"><Sparkles size={12} /> MEMBER / 成员工作台</span>
-          <h1>继续阅读。</h1>
-          <p>公开页面 · 成员只读空间 · 内容由管理员维护</p>
+          <span className="fd-eyebrow"><Sparkles size={12} /> {guest ? 'GUEST / 公开工作台' : 'MEMBER / 成员工作台'}</span>
+          <h1>{guest ? copy.publicTitle : '继续阅读。'}</h1>
+          <p>{guest ? copy.publicDescription : '公开页面 · 成员只读空间 · 内容由管理员维护'}</p>
         </div>
         <div className="fd-head-actions">
           <button type="button" className="btn btn-ghost" onClick={onOpenSearch}>
             <Search size={15} /> 搜索公开内容
           </button>
-          <span className="public-topbar-badge"><Sparkles size={12} /> 成员 · 只读</span>
+          <span className="public-topbar-badge"><Sparkles size={12} /> {guest ? '游客' : '成员'} · 只读</span>
         </div>
       </header>
 
@@ -185,7 +189,7 @@ export function MemberHome({ data, onOpenSearch }: { data: PublicBootstrap; onOp
       </section>
 
       <footer className="fd-footer">
-        <span>{data.site.name} · MEMBER READ ONLY</span>
+        <span>{data.site.name} · {guest ? 'PUBLIC READ ONLY' : 'MEMBER READ ONLY'}</span>
         <span>{data.icp?.number ? (
           <a href={data.icp.link || 'https://beian.miit.gov.cn/'} target="_blank" rel="noreferrer">
             {data.icp.number}
