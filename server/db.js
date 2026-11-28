@@ -40,7 +40,7 @@ function migrate() {
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
         icon TEXT NOT NULL DEFAULT '🎮',
-        accent TEXT NOT NULL DEFAULT '#f16436',
+        accent TEXT NOT NULL DEFAULT '#a93226',
         is_public INTEGER NOT NULL DEFAULT 1,
         sort_order REAL NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
@@ -401,6 +401,37 @@ function migrate() {
       CREATE INDEX IF NOT EXISTS idx_portfolio_created ON portfolio_items(visible, created_at DESC);
       PRAGMA user_version = 18;
     `);
+  }
+
+  if (version < 19) {
+    const themeRow = db.prepare("SELECT value FROM settings WHERE key = 'theme'").get();
+    if (themeRow?.value) {
+      try {
+        const theme = JSON.parse(themeRow.value);
+        if (theme?.preset === 'forge' && String(theme.accent || '').toLowerCase() === '#f16436') {
+          db.prepare("UPDATE settings SET value = ?, updated_at = ? WHERE key = 'theme'")
+            .run(JSON.stringify({ ...theme, preset: 'paper', accent: '#a93226', radius: 4 }), now());
+        }
+      } catch { /* keep malformed legacy theme untouched */ }
+    }
+    const siteRow = db.prepare("SELECT value FROM settings WHERE key = 'site'").get();
+    if (siteRow?.value) {
+      try {
+        const site = JSON.parse(siteRow.value);
+        if (site?.name === 'DEVFORGE' || site?.name === 'GameForge') {
+          db.prepare("UPDATE settings SET value = ?, updated_at = ? WHERE key = 'site'")
+            .run(JSON.stringify({ ...site, name: '大千' }), now());
+        }
+      } catch { /* keep malformed site settings untouched */ }
+    }
+    db.prepare("UPDATE pages SET title = '欢迎来到大千' WHERE title = '欢迎来到 DEVFORGE'").run();
+    db.prepare("UPDATE modules SET accent = '#a93226' WHERE lower(accent) = '#f16436'").run();
+    const welcome = db.prepare("SELECT id, blocks FROM pages WHERE title = '欢迎来到大千' LIMIT 1").get();
+    if (welcome && String(welcome.blocks || '').includes('DEVFORGE')) {
+      db.prepare('UPDATE pages SET blocks = ?, updated_at = ? WHERE id = ?')
+        .run(String(welcome.blocks).replaceAll('DEVFORGE', '大千'), now(), welcome.id);
+    }
+    db.exec('PRAGMA user_version = 19;');
   }
 
   const stamp = now();
@@ -849,7 +880,7 @@ function isModuleDescendant(candidateId, ancestorId) {
   return false;
 }
 
-export function createModule({ title, icon = '🎮', iconUrl = '', accent = '#f16436', isPublic = true, parentId = null }) {
+export function createModule({ title, icon = '🎮', iconUrl = '', accent = '#a93226', isPublic = true, parentId = null }) {
   if (parentId && !getModule(parentId)) throw new Error('PARENT_NOT_FOUND');
   const id = uid();
   const stamp = now();
@@ -1453,7 +1484,7 @@ export function getTheme() {
 }
 
 const DEFAULT_SITE = {
-  name: 'DEVFORGE',
+  name: '大千',
   tagline: '独立游戏开发学习舱',
   logoUrl: '',
   copy: {
@@ -2098,11 +2129,11 @@ const b = {
 export function seedInitialContent() {
   if (db.prepare('SELECT COUNT(*) AS n FROM modules').get().n > 0) return null;
 
-  const module = createModule({ title: '启程', icon: '🚀', accent: '#f16436' });
+  const module = createModule({ title: '启程', icon: '🚀', accent: '#a93226' });
 
   createPage({
     moduleId: module.id,
-    title: '欢迎来到 DEVFORGE',
+    title: '欢迎来到大千',
     icon: '👾',
     blocks: [
       b.heading(2, '你的独立游戏开发学习舱'),
@@ -2116,7 +2147,7 @@ export function seedInitialContent() {
       b.bullet('鼠标移到块左侧，拖动手柄可以调整顺序。'),
       b.bullet('选中文字会出现格式工具栏，支持加粗、斜体、链接和颜色。'),
       b.quote('做小，做完，再做下一个。'),
-      b.code('extends Node2D\n\nfunc _ready():\n\tprint("Hello, DEVFORGE!")', 'gdscript'),
+      b.code('extends Node2D\n\nfunc _ready():\n\tprint("Hello, 大千!")', 'gdscript'),
     ],
   });
 

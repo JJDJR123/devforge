@@ -56,7 +56,7 @@ export function GuestPreview({ feature }: { feature: Feature }) {
 
   useEffect(() => {
     const previous = document.title;
-    document.title = `${meta.title} · 成员功能预览 · DEVFORGE`;
+    document.title = `${meta.title} · 成员功能预览 · 大千`;
     const robots = document.createElement('meta');
     robots.name = 'robots';
     robots.content = 'noindex,nofollow,noarchive';

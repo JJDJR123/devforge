@@ -225,7 +225,7 @@ export function SearchDialog({
           <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
           <span><kbd>↵</kbd> 打开</span>
           <span><kbd>ESC</kbd> 关闭</span>
-          <span className="search-foot-brand">DEVFORGE SEARCH</span>
+          <span className="search-foot-brand">大千 SEARCH</span>
         </div>
       </div>
     </Modal>

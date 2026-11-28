@@ -116,7 +116,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
     return (
       <div className="public-loading-screen">
         <BrandMark size={56} />
-        <span>DEVFORGE</span>
+        <span>大千</span>
         <em>正在打开公开学习舱…</em>
       </div>
     );

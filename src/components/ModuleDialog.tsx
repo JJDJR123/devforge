@@ -30,7 +30,7 @@ export function ModuleDialog({
   const [title, setTitle] = useState('');
   const [icon, setIcon] = useState('🎮');
   const [iconUrl, setIconUrl] = useState('');
-  const [accent, setAccent] = useState('#f16436');
+  const [accent, setAccent] = useState('#a93226');
   const [isPublic, setIsPublic] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,7 +41,7 @@ export function ModuleDialog({
     setTitle(module?.title || '');
     setIcon(module?.icon || '🎮');
     setIconUrl(module?.iconUrl || '');
-    setAccent(module?.accent || '#f16436');
+    setAccent(module?.accent || '#a93226');
     setIsPublic(module ? module.isPublic : true);
     setError('');
     setBusy(false);

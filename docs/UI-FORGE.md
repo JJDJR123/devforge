@@ -1,4 +1,6 @@
-# Forge UI 统一
+# Forge UI 统一（历史）
+
+> 这是 Forge 暗色时期的实现记录。当前默认视觉已切换为「大千 / 宣纸」，见 [UI-PAPER.md](UI-PAPER.md)。
 
 2026-11-25 起，默认工作台统一为 Forge 风格。
 

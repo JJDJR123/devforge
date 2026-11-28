@@ -6,7 +6,7 @@ export function SplashScreen() {
       <div className="splash-grid" aria-hidden="true" />
       <div className="splash-inner">
         <BrandMark size={64} />
-        <div className="splash-word">DEVFORGE</div>
+        <div className="splash-word">大千</div>
         <div className="splash-sub">独立游戏开发学习舱</div>
         <div className="splash-loader" aria-hidden="true">
           <span />

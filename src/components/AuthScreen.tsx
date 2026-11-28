@@ -121,7 +121,8 @@ export function AuthScreen({
     }
   }
 
-  const tagline = pub?.site?.tagline || '把想做的游戏，拆成今天能完成的一步。';
+  const tagline = pub?.site?.tagline || '独立游戏开发学习舱';
+  const introName = pub?.site?.name || '大千';
   const copy = pub?.site?.copy;
 
   return (
@@ -131,13 +132,13 @@ export function AuthScreen({
           <div className="intro-stage">
             <svg className="intro-mark" viewBox="0 0 132 132" role="presentation">
               <rect className="im-rule" x="6" y="6" width="120" height="120" />
-              <rect className="im-rule im-rule-2" x="26" y="26" width="80" height="80" />
-              <path className="im-stroke" d="M26 66 H106" />
-              <path className="im-stroke im-late" d="M66 26 V106" />
-              <rect className="im-block" x="46" y="46" width="40" height="40" />
+              <rect className="im-seal" x="18" y="18" width="96" height="96" />
+              <g className="im-ink">
+                <path d="M38 40h56M43 66h46M64 32v68" />
+              </g>
             </svg>
             <h1 className="intro-title">
-              {'DEVFORGE'.split('').map((ch, index) => (
+              {introName.split('').map((ch, index) => (
                 <span key={`${ch}-${index}`} style={{ animationDelay: `${260 + index * 55}ms` }}>{ch}</span>
               ))}
             </h1>

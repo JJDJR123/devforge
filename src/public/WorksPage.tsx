@@ -41,7 +41,7 @@ export function WorksPage() {
     meta.name = 'robots';
     meta.content = 'noindex,nofollow,noarchive';
     document.head.append(meta);
-    document.title = '作品集 · DEVFORGE';
+    document.title = '作品集 · 大千';
     api.publicPortfolio()
       .then((result) => setItems(result.items))
       .catch((loadError) => setError(getErrorMessage(loadError)))
@@ -83,7 +83,7 @@ export function WorksPage() {
       )}
 
       <footer className="works-foot">
-        <span>DEVFORGE · SELECTED WORKS</span>
+        <span>大千 · SELECTED WORKS</span>
         <span>直接下载链接 · 请勿公开转载</span>
       </footer>
     </div>

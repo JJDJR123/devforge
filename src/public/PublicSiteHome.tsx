@@ -24,7 +24,7 @@ export function PublicSiteHome({ onLogin }: { onLogin: () => void }) {
 
   const pages = pub?.pages || [];
   const modules = pub?.modules || [];
-  const siteName = pub?.site?.name || 'DEVFORGE';
+  const siteName = pub?.site?.name || '大千';
   const tagline = pub?.site?.tagline || '把想做的游戏，拆成今天能完成的一步。';
   const copy = pub?.site?.copy || {
     publicTitle: '公开学习记录',

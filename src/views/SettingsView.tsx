@@ -130,7 +130,7 @@ export function SettingsView() {
           <div className="settings-head-badge">
             <BrandMark size={34} />
             <div>
-              <strong>{data.site?.name || 'DEVFORGE'} {data.system.version}</strong>
+              <strong>{data.site?.name || '大千'} {data.system.version}</strong>
               <span>SELF HOSTED</span>
             </div>
           </div>
@@ -178,7 +178,7 @@ export function SettingsView() {
       )}
 
       <div className="settings-foot">
-        <span>{data.site?.name || 'DEVFORGE'} · 单用户 · SQLite</span>
+        <span>{data.site?.name || '大千'} · 单用户 · SQLite</span>
         {data.system.icp?.number ? (
           <a href={data.system.icp.link || 'https://beian.miit.gov.cn/'} target="_blank" rel="noreferrer">
             {data.system.icp.number}
@@ -191,7 +191,7 @@ export function SettingsView() {
 }
 
 function AppearancePanel() {
-  const { theme, updateTheme } = useApp();
+  const { theme, updateTheme, data } = useApp();
   const normalized = normalizeTheme(theme);
 
   return (
@@ -271,7 +271,7 @@ function AppearancePanel() {
             <div>
               <span className="eyebrow">SURFACE</span>
               <h2>质感</h2>
-              <p>控制圆角和字号。Forge 统一视觉默认不使用背景网格和环境光。</p>
+              <p>控制圆角和字号。大千默认使用宣纸底、墨色文字和朱砂强调色。</p>
             </div>
           </div>
           <label className="range-field">
@@ -325,7 +325,7 @@ function AppearancePanel() {
         <div className="theme-preview" style={{ '--preview-radius': `${normalized.radius}px` } as CSSProperties}>
           <div className="theme-preview-bar">
             <span /><span /><span />
-            <em>DEVFORGE / PREVIEW</em>
+            <em>{data?.site?.name || '大千'} / PREVIEW</em>
           </div>
           <div className="theme-preview-body">
             <aside className="preview-sidebar">
@@ -359,7 +359,7 @@ function AppearancePanel() {
 function SitePanel() {
   const { data, refresh } = useApp();
   const { toast } = useToast();
-  const [name, setName] = useState(data?.site.name || 'DEVFORGE');
+  const [name, setName] = useState(data?.site.name || '大千');
   const [tagline, setTagline] = useState(data?.site.tagline || '独立游戏开发学习舱');
   const [logoUrl, setLogoUrl] = useState(data?.site.logoUrl || '');
   const [copy, setCopy] = useState(data?.site.copy || {
@@ -452,7 +452,7 @@ function SitePanel() {
               value={name}
               onChange={(event) => setName(event.target.value)}
               maxLength={40}
-              placeholder="DEVFORGE"
+              placeholder="大千"
             />
           </label>
 
@@ -790,7 +790,7 @@ function AboutPanel({
       <section className="settings-block about-hero">
         <BrandMark size={64} />
         <div>
-          <span className="eyebrow">ABOUT {data?.site?.name || 'DEVFORGE'}</span>
+          <span className="eyebrow">ABOUT {data?.site?.name || '大千'}</span>
           <h2>{data?.site?.name || '独立游戏开发学习舱'}</h2>
           <p>{data?.site?.tagline || '一个给自己用的、可以自由搭建的学习工作台。做小，做完，再做下一个。'}</p>
         </div>
@@ -806,10 +806,10 @@ function AboutPanel({
             </div>
           </div>
           <p className="about-text">
-            DEVFORGE 是一个 PWA。安装后可以像应用一样从桌面或主屏幕直接打开，不需要应用商店。
+            {data?.site?.name || '大千'} 是一个 PWA。安装后可以像应用一样从桌面或主屏幕直接打开，不需要应用商店。
           </p>
           <button type="button" className="btn btn-primary" onClick={onInstall} disabled={standalone}>
-            <Smartphone size={16} /> {standalone ? '已在独立窗口中运行' : canInstall ? '安装 DEVFORGE' : '查看安装方法'}
+            <Smartphone size={16} /> {standalone ? '已在独立窗口中运行' : canInstall ? '安装大千' : '查看安装方法'}
           </button>
           <p className="data-note">
             iPhone / iPad：Safari 分享菜单 →「添加到主屏幕」。<br />

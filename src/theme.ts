@@ -32,14 +32,16 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'paper',
-    name: '纸间',
-    tagline: '米白 · 墨绿',
-    accent: '#3f7d3a',
-    colors: ['#f1eee5', '#fbf9f2', '#3f7d3a'],
+    name: '宣纸',
+    tagline: '宣纸 · 朱砂',
+    accent: '#a93226',
+    colors: ['#f3eddf', '#fbf7ec', '#a93226'],
   },
 ];
 
 export const ACCENT_SWATCHES = [
+  '#a93226',
+  '#b4533a',
   '#f16436',
   '#ff9d5c',
   '#fbbf24',
@@ -53,9 +55,9 @@ export const ACCENT_SWATCHES = [
 ];
 
 export const THEME_DEFAULTS: Theme = {
-  preset: 'forge',
-  accent: '#f16436',
-  radius: 6,
+  preset: 'paper',
+  accent: '#a93226',
+  radius: 4,
   fontScale: 100,
   density: 'comfortable',
 };

@@ -155,7 +155,7 @@
   overflow: hidden;
 }
 [data-preset="paper"] .devforge-editor .bn-block-content[data-content-type="codeBlock"] {
-  background: #20261e !important;
+  background: #2b241c !important;
 }
 .devforge-editor .bn-block-content[data-content-type="codeBlock"] > pre {
   padding: 16px 18px;
@@ -164,6 +164,9 @@
   line-height: 1.75;
   color: #d7e4cf;
   tab-size: 2;
+}
+[data-preset="paper"] .devforge-editor .bn-block-content[data-content-type="codeBlock"] > pre {
+  color: #f3e8d4;
 }
 .devforge-editor .bn-block-content[data-content-type="codeBlock"] > div > select {
   color: var(--faint);

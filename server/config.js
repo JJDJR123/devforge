@@ -58,9 +58,9 @@ export const AI_MODEL = AI_MODELS.includes(requestedAIModel) ? requestedAIModel 
 export const AI_MAX_TOKENS = Math.min(4000, Math.max(200, Number(process.env.AI_MAX_TOKENS || 1200)));
 
 export const DEFAULT_THEME = {
-  preset: 'forge',
-  accent: '#f16436',
-  radius: 6,
+  preset: 'paper',
+  accent: '#a93226',
+  radius: 4,
   fontScale: 100,
   density: 'comfortable',
 };

@@ -190,7 +190,7 @@ const cleanIcon = (value, fallback = '📄') => {
   return (icon || fallback).slice(0, 32);
 };
 
-const cleanAccent = (value, fallback = '#f16436') => {
+const cleanAccent = (value, fallback = '#a93226') => {
   const accent = String(value ?? '').trim();
   return /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : fallback;
 };

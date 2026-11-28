@@ -301,7 +301,7 @@ export function Dashboard() {
       </section>
 
       <footer className="fd-footer">
-        <span>DEVFORGE / BUILD {data.system.version}</span>
+        <span>{data.site.name} / BUILD {data.system.version}</span>
         <span>{data.system.icp?.number ? (
           <a href={data.system.icp.link || 'https://beian.miit.gov.cn/'} target="_blank" rel="noreferrer">
             {data.system.icp.number}
