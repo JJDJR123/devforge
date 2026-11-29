@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { pipeline } from 'node:stream/promises';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
@@ -1023,17 +1024,30 @@ const GAME_MIME = {
   '.ico': 'image/x-icon',
 };
 
+function sendGameFile(req, reply, file) {
+  const ext = path.extname(file).toLowerCase();
+  reply.header('Cross-Origin-Opener-Policy', 'same-origin');
+  reply.header('Cross-Origin-Embedder-Policy', 'require-corp');
+  reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
+  reply.header('X-Frame-Options', 'SAMEORIGIN');
+  reply.header('Cache-Control', 'public, max-age=300');
+  const compressible = ['.wasm', '.pck', '.js', '.html', '.css', '.json'].includes(ext);
+  const acceptsGzip = /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
+  if (compressible && acceptsGzip) {
+    reply.header('Content-Encoding', 'gzip');
+    reply.header('Vary', 'Accept-Encoding');
+    return reply.type(GAME_MIME[ext] || 'application/octet-stream')
+      .send(fs.createReadStream(file).pipe(zlib.createGzip({ level: 6 })));
+  }
+  return reply.type(GAME_MIME[ext] || 'application/octet-stream').send(fs.createReadStream(file));
+}
+
 app.get('/games/:id/*', async (req, reply) => {
   const id = String(req.params.id || '');
   if (!getProject(id)) return fail(reply, 404, 'NOT_FOUND', '小项目不存在。');
   const file = resolveGameFile(id, req.params['*'] || 'index.html');
   if (!file) return fail(reply, 404, 'NOT_FOUND', '游戏文件不存在。');
-  const ext = path.extname(file).toLowerCase();
-  reply.header('Cross-Origin-Opener-Policy', 'same-origin');
-  reply.header('Cross-Origin-Embedder-Policy', 'require-corp');
-  reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
-  reply.header('Cache-Control', 'public, max-age=300');
-  return reply.type(GAME_MIME[ext] || 'application/octet-stream').send(fs.createReadStream(file));
+  return sendGameFile(req, reply, file);
 });
 
 app.get('/games-static/:id/*', async (req, reply) => {
@@ -1044,12 +1058,7 @@ app.get('/games-static/:id/*', async (req, reply) => {
   if (!file.startsWith(path.resolve(root, id) + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return fail(reply, 404, 'NOT_FOUND', '游戏文件不存在。');
   }
-  const ext = path.extname(file).toLowerCase();
-  reply.header('Cross-Origin-Opener-Policy', 'same-origin');
-  reply.header('Cross-Origin-Embedder-Policy', 'require-corp');
-  reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
-  reply.header('Cache-Control', 'public, max-age=300');
-  return reply.type(GAME_MIME[ext] || 'application/octet-stream').send(fs.createReadStream(file));
+  return sendGameFile(req, reply, file);
 });
 
 /* ------------------------------------------------------------------ */
