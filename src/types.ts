@@ -225,6 +225,11 @@ export type ProjectItem = {
   updatedAt: string;
 };
 
+export type SiteSections = {
+  modules: boolean;
+  projects: boolean;
+};
+
 export type SiteVisibility = {
   knowledge: boolean;
   mailbox: boolean;
@@ -254,6 +259,7 @@ export type SiteSettings = {
   logoUrl: string;
   copy: SiteCopy;
   visibility: SiteVisibility;
+  sections: SiteSections;
   pageCopy: Record<PageCopyKey, PageCopy>;
 };
 

@@ -377,6 +377,10 @@ function SitePanel() {
     chat: false,
     friends: false,
   });
+  const [sections, setSections] = useState(data?.site.sections || {
+    modules: true,
+    projects: false,
+  });
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -398,6 +402,10 @@ function SitePanel() {
       mailbox: true,
       chat: false,
       friends: false,
+    });
+    setSections(data.site.sections || {
+      modules: true,
+      projects: false,
     });
   }, [data?.site]);
 
@@ -426,7 +434,7 @@ function SitePanel() {
     setBusy(true);
     setError('');
     try {
-      await api.updateSite({ name: name.trim(), tagline: tagline.trim(), logoUrl, copy, visibility });
+      await api.updateSite({ name: name.trim(), tagline: tagline.trim(), logoUrl, copy, visibility, sections });
       await refresh();
       toast('站点名称、图标和页面文案已更新。', 'success');
     } catch (saveError) {
@@ -615,6 +623,37 @@ function SitePanel() {
           </button>
           <button type="button" className="btn btn-primary" onClick={() => { void save(); }} disabled={busy}>
             {busy ? <Loader2 size={15} className="spin" /> : <Check size={15} />} 保存公开范围
+          </button>
+        </div>
+      </section>
+
+      <section className="settings-block">
+        <div className="settings-block-head">
+          <div>
+            <span className="eyebrow">HOME SECTIONS</span>
+            <h2>首页区块</h2>
+            <p>控制工作台和公开首页显示哪些大区块。小项目区暂时收起时，模块网格会留在原位。</p>
+          </div>
+        </div>
+        <div className="visibility-grid">
+          {([
+            ['modules', '模块网格'],
+            ['projects', '小项目 / 游戏'],
+          ] as const).map(([key, label]) => (
+            <label className="visibility-row" key={key}>
+              <input
+                type="checkbox"
+                checked={sections[key]}
+                onChange={(event) => setSections((current) => ({ ...current, [key]: event.target.checked }))}
+              />
+              <span>{label}</span>
+              <em>{sections[key] ? '显示' : '隐藏'}</em>
+            </label>
+          ))}
+        </div>
+        <div className="visibility-actions">
+          <button type="button" className="btn btn-primary" onClick={() => { void save(); }} disabled={busy}>
+            {busy ? <Loader2 size={15} className="spin" /> : <Check size={15} />} 保存首页区块
           </button>
         </div>
       </section>

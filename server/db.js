@@ -1585,6 +1585,10 @@ const DEFAULT_SITE = {
     chat: false,
     friends: false,
   },
+  sections: {
+    modules: true,
+    projects: false,
+  },
   pageCopy: DEFAULT_PAGE_COPY,
 };
 
@@ -1609,6 +1613,10 @@ export function getSiteSettings() {
       ...DEFAULT_SITE.visibility,
       ...(site.visibility && typeof site.visibility === 'object' ? site.visibility : {}),
     },
+    sections: {
+      ...DEFAULT_SITE.sections,
+      ...(site.sections && typeof site.sections === 'object' ? site.sections : {}),
+    },
     pageCopy,
   };
 }
@@ -1617,6 +1625,7 @@ export function updateSiteSettings(patch) {
   const current = getSiteSettings();
   const copy = patch.copy && typeof patch.copy === 'object' ? patch.copy : {};
   const visibility = patch.visibility && typeof patch.visibility === 'object' ? patch.visibility : {};
+  const sections = patch.sections && typeof patch.sections === 'object' ? patch.sections : {};
   const pageCopy = {};
   for (const key of Object.keys(DEFAULT_PAGE_COPY)) {
     const next = patch.pageCopy?.[key] && typeof patch.pageCopy[key] === 'object' ? patch.pageCopy[key] : {};
@@ -1643,6 +1652,10 @@ export function updateSiteSettings(patch) {
       mailbox: typeof visibility.mailbox === 'boolean' ? visibility.mailbox : current.visibility.mailbox,
       chat: typeof visibility.chat === 'boolean' ? visibility.chat : current.visibility.chat,
       friends: typeof visibility.friends === 'boolean' ? visibility.friends : current.visibility.friends,
+    },
+    sections: {
+      modules: typeof sections.modules === 'boolean' ? sections.modules : current.sections.modules,
+      projects: typeof sections.projects === 'boolean' ? sections.projects : current.sections.projects,
     },
     pageCopy,
   };

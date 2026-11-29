@@ -131,6 +131,7 @@ export function MemberHome({ data, onOpenSearch, guest = false }: { data: Public
         )}
       </section>
 
+      {data.site.sections?.modules !== false ? (
       <section className="fd-section">
         <div className="fd-section-head">
           <div>
@@ -188,8 +189,9 @@ export function MemberHome({ data, onOpenSearch, guest = false }: { data: Public
           </div>
         )}
       </section>
+      ) : null}
 
-      <ProjectShowcase />
+      {data.site.sections?.projects ? <ProjectShowcase /> : null}
 
       <footer className="fd-footer">
         <span>{data.site.name} · {guest ? 'PUBLIC READ ONLY' : 'MEMBER READ ONLY'}</span>
