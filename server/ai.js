@@ -1,7 +1,6 @@
 import {
   AI_API_KEY,
   AI_BASE_URL,
-  AI_MAX_TOKENS,
   AI_MODEL,
   AI_MODELS,
 } from './config.js';
@@ -150,7 +149,15 @@ function buildKbContext(question) {
   return { context: chunks.join('\n\n---\n\n'), sources };
 }
 
-async function requestDeepSeek(messages, model, maxTokens) {
+async function requestDeepSeek(messages, model, includeReasoningEffort = true) {
+  const payload = {
+    model,
+    messages,
+    temperature: 0.3,
+    stream: false,
+    // Let the provider choose its full output budget; no max_tokens cap.
+    ...(includeReasoningEffort ? { reasoning_effort: 'high' } : {}),
+  };
   let response;
   try {
     response = await fetch(`${AI_BASE_URL}/chat/completions`, {
@@ -159,14 +166,8 @@ async function requestDeepSeek(messages, model, maxTokens) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${AI_API_KEY}`,
       },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: 0.3,
-        max_tokens: maxTokens,
-        stream: false,
-      }),
-      signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(120_000),
     });
   } catch (error) {
     if (error?.name === 'TimeoutError') {
@@ -176,6 +177,18 @@ async function requestDeepSeek(messages, model, maxTokens) {
   }
 
   if (!response.ok) {
+    const responseText = await response.text().catch(() => '');
+    // A few OpenAI-compatible gateways reject reasoning_effort for models
+    // that do not expose a reasoning knob. Retry without it only for that
+    // specific parameter error; all other upstream failures stay visible.
+    if (
+      includeReasoningEffort
+      && (response.status === 400 || response.status === 422)
+      && /reasoning[_\s-]?effort|unsupported[_\s-]?param|unknown[_\s-]?param/i.test(responseText)
+    ) {
+      console.warn('DeepSeek rejected reasoning_effort; retrying without it', { model, status: response.status });
+      return requestDeepSeek(messages, model, false);
+    }
     if (response.status === 401 || response.status === 403) {
       throw new AIError('AI_AUTH_FAILED', 'DeepSeek API Key 无效或没有权限。', 502);
     }
@@ -209,36 +222,20 @@ async function callDeepSeek(messages, model = getAIModel()) {
     );
   }
 
-  const first = await requestDeepSeek(messages, model, AI_MAX_TOKENS);
-  let content = contentFromCompletion(first);
+  const data = await requestDeepSeek(messages, model, true);
+  const content = contentFromCompletion(data);
   if (content) return content;
 
-  const firstChoice = first?.choices?.[0];
+  const choice = data?.choices?.[0];
   console.warn('DeepSeek returned empty content', {
     model,
-    finishReason: firstChoice?.finish_reason || '',
-    hasReasoning: Boolean(firstChoice?.message?.reasoning_content),
-    usage: first?.usage || null,
+    finishReason: choice?.finish_reason || '',
+    hasReasoning: Boolean(choice?.message?.reasoning_content),
+    usage: data?.usage || null,
   });
-
-  // Reasoning models can consume the whole budget before writing the final
-  // answer. Retry once with a larger budget before treating it as a failure.
-  const retryTokens = Math.min(4000, Math.max(AI_MAX_TOKENS + 800, AI_MAX_TOKENS * 2));
-  if (retryTokens > AI_MAX_TOKENS) {
-    const retry = await requestDeepSeek(messages, model, retryTokens);
-    content = contentFromCompletion(retry);
-    if (content) return content;
-    console.warn('DeepSeek returned empty content after retry', {
-      model,
-      finishReason: retry?.choices?.[0]?.finish_reason || '',
-      hasReasoning: Boolean(retry?.choices?.[0]?.message?.reasoning_content),
-      usage: retry?.usage || null,
-    });
-  }
-
   throw new AIError(
     'AI_EMPTY',
-    '模型这次没有生成正文。可能是推理占满了输出额度，或上游返回了空响应；已自动重试一次。请再试一次，或切换到 deepseek-flash。',
+    '模型这次没有生成正文（推理等级 high，未设置 max_tokens）。请稍后重试，或切换到 deepseek-flash。',
     502,
   );
 }

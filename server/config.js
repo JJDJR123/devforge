@@ -55,7 +55,6 @@ const configuredAIModels = String(process.env.AI_MODELS || DEFAULT_AI_MODELS.joi
 export const AI_MODELS = Array.from(new Set(configuredAIModels.length ? configuredAIModels : DEFAULT_AI_MODELS));
 const requestedAIModel = String(process.env.AI_MODEL || 'deepseek-flash').trim();
 export const AI_MODEL = AI_MODELS.includes(requestedAIModel) ? requestedAIModel : AI_MODELS[0];
-export const AI_MAX_TOKENS = Math.min(4000, Math.max(600, Number(process.env.AI_MAX_TOKENS || 3000)));
 
 export const DEFAULT_THEME = {
   preset: 'paper',
