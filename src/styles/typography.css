@@ -1,0 +1,91 @@
+/* Smart text typography preview: text-only, images are never touched. */
+.typography-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  border: 0;
+  background: rgba(26, 20, 13, 0.30);
+  backdrop-filter: blur(2px);
+}
+.typography-dialog {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 91;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid var(--text);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 30px 80px rgba(20, 14, 8, .26);
+}
+.typography-head { display: flex; justify-content: space-between; gap: 14px; padding: 20px 20px 14px; border-bottom: 1px solid var(--line); }
+.typography-head h2 { margin-top: 7px; font-family: var(--font-display); font-size: 24px; }
+.typography-head p { max-width: 430px; margin-top: 6px; color: var(--muted); font-size: 10px; line-height: 1.65; }
+.typography-options { padding: 12px 20px 0; }
+.typography-switch { display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px; border: 1px dashed var(--line-strong); color: var(--muted); font-size: 9px; line-height: 1.6; cursor: pointer; }
+.typography-switch input { margin-top: 2px; accent-color: var(--accent); }
+.typography-switch strong { display: block; color: var(--text); font-size: 10px; font-weight: 600; }
+.typography-switch em { display: block; color: var(--faint); font-style: normal; }
+.typography-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin: 12px 20px 0; border: 1px solid var(--line); background: var(--line); }
+.typography-stats > div { display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; background: var(--surface); }
+.typography-stats strong { color: var(--accent); font-family: var(--font-display); font-size: 21px; font-weight: 500; }
+.typography-stats span { color: var(--faint); font-size: 7.5px; }
+.typography-list { flex: 1; min-height: 0; overflow-y: auto; margin: 12px 20px 0; border-top: 1px solid var(--line); }
+.typography-row { display: flex; gap: 9px; align-items: flex-start; padding: 11px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.typography-row > input { margin-top: 3px; accent-color: var(--accent); flex: 0 0 auto; }
+.typography-row:not(.is-checked) { opacity: .62; }
+.typography-row-main { min-width: 0; flex: 1; }
+.typography-row-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.typography-row-meta em { color: var(--faint); font-size: 8px; font-style: normal; }
+.typography-row-meta b { color: var(--faint); font-size: 9px; font-weight: 400; }
+.typography-row-meta strong { color: var(--accent); font-size: 9px; font-weight: 600; }
+.typography-row-meta i { margin-left: auto; color: var(--faint); font-size: 7px; font-style: normal; }
+.typography-text-preview { display: block; overflow: hidden; margin-top: 5px; color: var(--text-soft); font-size: 11px; line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; }
+.typography-text-diff { display: grid; gap: 2px; margin-top: 5px; font-size: 10px; line-height: 1.55; }
+.typography-text-diff del { display: block; overflow: hidden; color: var(--faint); text-decoration-color: var(--accent); text-overflow: ellipsis; white-space: nowrap; }
+.typography-text-diff ins { display: block; overflow: hidden; color: var(--accent); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.typography-empty { display: grid; place-items: center; gap: 5px; padding: 40px 20px; color: var(--faint); text-align: center; }
+.typography-empty strong { color: var(--text-soft); font-size: 12px; }
+.typography-empty span { font-size: 9px; }
+.typography-skips { display: flex; align-items: center; gap: 5px; padding: 9px 20px; color: var(--faint); font-size: 8px; }
+.typography-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); }
+.typography-foot > span { color: var(--faint); font-size: 8px; }
+.typography-foot > div { display: flex; gap: 6px; flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .typography-dialog { top: 8px; right: 8px; bottom: 8px; width: calc(100vw - 16px); }
+  .typography-head, .typography-options { padding-left: 14px; padding-right: 14px; }
+  .typography-stats, .typography-list { margin-left: 14px; margin-right: 14px; }
+  .typography-foot { padding: 10px 14px; }
+  .typography-foot > span { display: none; }
+  .typography-text-preview, .typography-text-diff del, .typography-text-diff ins { white-space: normal; }
+}
+
+.typography-undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  color: var(--muted);
+  font-size: 9px;
+}
+.typography-undo-bar span { display: inline-flex; align-items: center; gap: 6px; }
+.typography-undo-bar button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+.page-typography { color: var(--accent); }
+@media (max-width: 700px) {
+  .page-typography { font-size: 0; gap: 0; }
+}

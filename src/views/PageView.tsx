@@ -14,6 +14,7 @@ import {
   Loader2,
   MoreHorizontal,
   Trash2,
+  WandSparkles,
   X,
 } from 'lucide-react';
 import { api, saveMetaKeepalive } from '../api';
@@ -23,6 +24,7 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { DropdownMenu } from '../components/DropdownMenu';
 import { EmojiPicker } from '../components/EmojiPicker';
 import { BlockEditor, type SaveStatus } from '../components/BlockEditor';
+import { TypographyDialog } from '../components/TypographyDialog';
 import { WikiPreview } from '../components/WikiPreview';
 import { markdownToBlocks } from '../markdown';
 import { clearPageDraft } from '../draft';
@@ -60,6 +62,8 @@ export function PageView() {
   const [iconOpen, setIconOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
+  const [typographyOpen, setTypographyOpen] = useState(false);
+  const [typographyUndo, setTypographyUndo] = useState<BlockRecord[] | null>(null);
   const importMode = useRef<'replace' | 'child'>('child');
   const importInputRef = useRef<HTMLInputElement>(null);
   const suppressEditorSave = useRef(false);
@@ -378,6 +382,56 @@ export function PageView() {
     }
   }
 
+  async function saveTypographyBlocks(nextBlocks: BlockRecord[], successMessage: string): Promise<boolean> {
+    if (!page) return false;
+    suppressEditorSave.current = true;
+    try {
+      const saved = await api.saveContent(page.id, nextBlocks, extractPlainText(nextBlocks));
+      const chars = totalChars(nextBlocks);
+      latestBlocks.current = nextBlocks;
+      applyPageMeta(page.id, {
+        chars,
+        todoTotal: saved.todoTotal,
+        todoDone: saved.todoDone,
+        updatedAt: saved.updatedAt,
+      });
+      setPage((current) => current ? {
+        ...current,
+        blocks: nextBlocks,
+        chars,
+        todoTotal: saved.todoTotal,
+        todoDone: saved.todoDone,
+        updatedAt: saved.updatedAt,
+      } : current);
+      setEditorVersion((value) => value + 1);
+      setSaveStatus('saved');
+      toast(successMessage, 'success');
+      return true;
+    } catch (error) {
+      suppressEditorSave.current = false;
+      setSaveStatus('error');
+      toast(getErrorMessage(error), 'error');
+      return false;
+    }
+  }
+
+  async function applyTypography(nextBlocks: BlockRecord[], count: number) {
+    if (!page) return;
+    const original = JSON.parse(JSON.stringify(latestBlocks.current.length ? latestBlocks.current : page.blocks)) as BlockRecord[];
+    const applied = await saveTypographyBlocks(nextBlocks, `已调整 ${count} 处文本排版。`);
+    if (applied) {
+      setTypographyUndo(original);
+      setTypographyOpen(false);
+    }
+  }
+
+  async function undoTypography() {
+    if (!page || !typographyUndo) return;
+    const restored = typographyUndo;
+    const ok = await saveTypographyBlocks(restored, '已撤销本次智能排版。');
+    if (ok) setTypographyUndo(null);
+  }
+
   async function retrySave() {
     if (!page) return;
     setSaveStatus('saving');
@@ -521,6 +575,9 @@ export function PageView() {
 
         <div className="page-actions">
           <SaveIndicator status={saveStatus} onRetry={() => { void retrySave(); }} />
+          <button type="button" className="btn btn-ghost btn-sm page-typography" onClick={() => setTypographyOpen(true)}>
+            <WandSparkles size={15} /> 智能排版
+          </button>
           <DropdownMenu
             trigger={(
               <button type="button" className="btn btn-ghost btn-sm page-import" aria-label="导入 Markdown">
@@ -572,6 +629,20 @@ export function PageView() {
           />
         </div>
       </header>
+
+      {typographyUndo ? (
+        <div className="typography-undo-bar">
+          <span><WandSparkles size={13} /> 已应用一次智能排版，图片和媒体未改动。</span>
+          <button type="button" onClick={() => { void undoTypography(); }}>撤销本次排版</button>
+        </div>
+      ) : null}
+
+      <TypographyDialog
+        open={typographyOpen}
+        blocks={latestBlocks.current.length ? latestBlocks.current : page.blocks}
+        onClose={() => setTypographyOpen(false)}
+        onApply={applyTypography}
+      />
 
       <div className="page-editor">
         <BlockEditor
