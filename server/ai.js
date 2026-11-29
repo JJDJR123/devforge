@@ -150,15 +150,7 @@ function buildKbContext(question) {
   return { context: chunks.join('\n\n---\n\n'), sources };
 }
 
-async function callDeepSeek(messages, model = getAIModel()) {
-  if (!AI_API_KEY) {
-    throw new AIError(
-      'AI_NOT_CONFIGURED',
-      '还没有配置 DeepSeek API Key。请在服务器 .env 里设置 AI_API_KEY 并重启服务。',
-      503,
-    );
-  }
-
+async function requestDeepSeek(messages, model, maxTokens) {
   let response;
   try {
     response = await fetch(`${AI_BASE_URL}/chat/completions`, {
@@ -171,7 +163,7 @@ async function callDeepSeek(messages, model = getAIModel()) {
         model,
         messages,
         temperature: 0.3,
-        max_tokens: AI_MAX_TOKENS,
+        max_tokens: maxTokens,
         stream: false,
       }),
       signal: AbortSignal.timeout(60_000),
@@ -192,13 +184,63 @@ async function callDeepSeek(messages, model = getAIModel()) {
     }
     throw new AIError('AI_UPSTREAM_ERROR', `DeepSeek 返回错误（${response.status}）。`, 502);
   }
+  return response.json();
+}
 
-  const data = await response.json();
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || !content.trim()) {
-    throw new AIError('AI_EMPTY', 'DeepSeek 没有返回内容，请换一种问法。', 502);
+function contentFromCompletion(data) {
+  const raw = data?.choices?.[0]?.message?.content;
+  if (typeof raw === 'string') return raw.trim();
+  if (Array.isArray(raw)) {
+    return raw.map((part) => {
+      if (typeof part === 'string') return part;
+      if (part && typeof part === 'object' && typeof part.text === 'string') return part.text;
+      return '';
+    }).join('').trim();
   }
-  return content.trim();
+  return '';
+}
+
+async function callDeepSeek(messages, model = getAIModel()) {
+  if (!AI_API_KEY) {
+    throw new AIError(
+      'AI_NOT_CONFIGURED',
+      '还没有配置 DeepSeek API Key。请在服务器 .env 里设置 AI_API_KEY 并重启服务。',
+      503,
+    );
+  }
+
+  const first = await requestDeepSeek(messages, model, AI_MAX_TOKENS);
+  let content = contentFromCompletion(first);
+  if (content) return content;
+
+  const firstChoice = first?.choices?.[0];
+  console.warn('DeepSeek returned empty content', {
+    model,
+    finishReason: firstChoice?.finish_reason || '',
+    hasReasoning: Boolean(firstChoice?.message?.reasoning_content),
+    usage: first?.usage || null,
+  });
+
+  // Reasoning models can consume the whole budget before writing the final
+  // answer. Retry once with a larger budget before treating it as a failure.
+  const retryTokens = Math.min(4000, Math.max(AI_MAX_TOKENS + 800, AI_MAX_TOKENS * 2));
+  if (retryTokens > AI_MAX_TOKENS) {
+    const retry = await requestDeepSeek(messages, model, retryTokens);
+    content = contentFromCompletion(retry);
+    if (content) return content;
+    console.warn('DeepSeek returned empty content after retry', {
+      model,
+      finishReason: retry?.choices?.[0]?.finish_reason || '',
+      hasReasoning: Boolean(retry?.choices?.[0]?.message?.reasoning_content),
+      usage: retry?.usage || null,
+    });
+  }
+
+  throw new AIError(
+    'AI_EMPTY',
+    '模型这次没有生成正文。可能是推理占满了输出额度，或上游返回了空响应；已自动重试一次。请再试一次，或切换到 deepseek-flash。',
+    502,
+  );
 }
 
 export function getAIModel() {
