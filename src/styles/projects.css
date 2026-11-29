@@ -158,6 +158,11 @@
 .project-player-concept figcaption { color: var(--muted); font-size: 10px; }
 .project-player-empty { display: grid; place-content: center; gap: 6px; height: 100%; padding: 30px; background: var(--bg); color: var(--muted); text-align: center; font-size: 11px; }
 .project-player-empty span { font-size: 9px; color: var(--faint); }
+.project-player-https { gap: 9px; max-width: 440px; margin: auto; }
+.project-player-https svg { margin: 0 auto; color: var(--accent); }
+.project-player-https strong { color: var(--text); font-family: var(--font-display); font-size: 17px; }
+.project-player-https span { max-width: 350px; line-height: 1.7; }
+.project-player-https .btn { margin-top: 4px; }
 
 /* Admin */
 .projects-view { padding: 30px 34px 50px; max-width: 1280px; margin: 0 auto; }

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Loader2, X } from 'lucide-react';
+import { ExternalLink, Loader2, LockKeyhole, X } from 'lucide-react';
 import type { ProjectItem } from '../types';
 import '../styles/projects.css';
 
 export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onClose: () => void }) {
   const [frameSrc, setFrameSrc] = useState(project.entryUrl);
   const [loading, setLoading] = useState(project.kind !== 'concept' && !!project.entryUrl);
+  const needsHttps = project.kind !== 'concept' && !!project.entryUrl && !window.isSecureContext;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -21,6 +22,10 @@ export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onCl
   }, [onClose]);
 
   useEffect(() => {
+    if (needsHttps) {
+      setLoading(false);
+      return;
+    }
     if (project.kind === 'concept' || !project.entryUrl) {
       setFrameSrc(project.entryUrl);
       setLoading(false);
@@ -57,7 +62,7 @@ export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onCl
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [project.entryUrl, project.kind]);
+  }, [project.entryUrl, project.kind, needsHttps]);
 
   const playable = project.kind !== 'concept' && project.entryUrl;
   const width = Math.max(320, Math.min(1280, project.width || 960));
@@ -84,7 +89,16 @@ export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onCl
           </div>
         </header>
         <div className="project-player-body">
-          {playable ? (
+          {needsHttps ? (
+            <div className="project-player-empty project-player-https">
+              <LockKeyhole size={25} />
+              <strong>需要 HTTPS 才能运行这个游戏</strong>
+              <span>当前页面是 HTTP。Godot Web 需要安全上下文才能启动音频和 WebAssembly；换成 HTTPS 域名后再打开即可。</span>
+              <a className="btn btn-ghost" href={project.entryUrl} target="_blank" rel="noreferrer">
+                <ExternalLink size={13} /> 仍要在新窗口打开
+              </a>
+            </div>
+          ) : playable ? (
             <>
               <iframe
                 src={frameSrc}
