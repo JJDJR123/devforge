@@ -208,6 +208,23 @@ export type SiteCopy = {
   publicDescription: string;
 };
 
+export type ProjectKind = 'game' | 'demo' | 'concept';
+
+export type ProjectItem = {
+  id: string;
+  title: string;
+  description: string;
+  kind: ProjectKind;
+  coverUrl: string;
+  entryUrl: string;
+  width: number;
+  height: number;
+  isPublic: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type SiteVisibility = {
   knowledge: boolean;
   mailbox: boolean;
@@ -223,7 +240,8 @@ export type PageCopyKey =
   | 'accounts'
   | 'chat'
   | 'friends'
-  | 'settings';
+  | 'settings'
+  | 'projects';
 
 export type PageCopy = {
   title: string;

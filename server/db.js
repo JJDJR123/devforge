@@ -453,6 +453,50 @@ function migrate() {
     db.exec('PRAGMA user_version = 21;');
   }
 
+  if (version < 22) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS projects (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        kind TEXT NOT NULL DEFAULT 'game',
+        cover_url TEXT NOT NULL DEFAULT '',
+        entry_url TEXT NOT NULL DEFAULT '',
+        width INTEGER NOT NULL DEFAULT 960,
+        height INTEGER NOT NULL DEFAULT 620,
+        is_public INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_projects_public ON projects(is_public, sort_order, created_at);
+    `);
+    db.exec('PRAGMA user_version = 22;');
+  }
+
+  if (version < 23) {
+    const existing = db.prepare("SELECT id FROM projects WHERE id = 'wawawa-frog'").get();
+    if (!existing) {
+      const stamp = now();
+      db.prepare(`
+        INSERT INTO projects (id, title, description, kind, cover_url, entry_url, width, height, is_public, sort_order, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)
+      `).run(
+        'wawawa-frog',
+        '青蛙',
+        'Godot Web 小游戏，点开卡片直接在小窗口里游玩。',
+        'game',
+        '/games-static/frog/frog-cover.png',
+        '/games-static/frog/wawawa.html',
+        960,
+        620,
+        stamp,
+        stamp,
+      );
+    }
+    db.exec('PRAGMA user_version = 23;');
+  }
+
   const stamp = now();
   db.prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
     .run('theme', JSON.stringify(DEFAULT_THEME), stamp);
@@ -1516,6 +1560,7 @@ const DEFAULT_PAGE_COPY = {
   chat: { title: '聊天室', description: '成员聊天室，管理员也可以参与。' },
   friends: { title: '好友', description: '添加学习搭子，发私信和图片。' },
   settings: { title: '调整你的工作台', description: '外观、账号和数据都在这里管理。改动会立即生效。' },
+  projects: { title: '小项目', description: '放 Godot Web 导出、游戏 Demo 和概念图。首页点卡片会在小窗口里直接游玩。' },
 };
 
 const DEFAULT_SITE = {
@@ -2464,6 +2509,113 @@ export function kbStats() {
   const stats = { draft: 0, published: 0, archived: 0 };
   for (const row of rows) stats[row.status] = row.n;
   return { ...stats, total: rows.reduce((sum, row) => sum + row.n, 0), byKind };
+}
+
+function mapProjectRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description || '',
+    kind: row.kind,
+    coverUrl: row.cover_url || '',
+    entryUrl: row.entry_url || '',
+    width: Number(row.width) || 960,
+    height: Number(row.height) || 620,
+    isPublic: !!row.is_public,
+    sortOrder: Number(row.sort_order) || 0,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function listProjects({ publicOnly = false } = {}) {
+  const where = publicOnly ? 'WHERE is_public = 1' : '';
+  return db.prepare(`SELECT * FROM projects ${where} ORDER BY sort_order ASC, created_at DESC`)
+    .all().map(mapProjectRow);
+}
+
+export function getProject(id) {
+  return mapProjectRow(db.prepare('SELECT * FROM projects WHERE id = ?').get(id));
+}
+
+export function createProject({
+  title,
+  description = '',
+  kind = 'game',
+  coverUrl = '',
+  entryUrl = '',
+  width = 960,
+  height = 620,
+  isPublic = true,
+} = {}) {
+  const id = uid();
+  const stamp = now();
+  const sort = db.prepare('SELECT COALESCE(MAX(sort_order), 0) + 1 AS n FROM projects').get().n;
+  db.prepare(`
+    INSERT INTO projects (id, title, description, kind, cover_url, entry_url, width, height, is_public, sort_order, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    String(title || '').trim(),
+    String(description || '').trim(),
+    ['game', 'demo', 'concept'].includes(kind) ? kind : 'game',
+    String(coverUrl || '').trim(),
+    String(entryUrl || '').trim(),
+    Math.max(320, Math.min(1920, Number(width) || 960)),
+    Math.max(240, Math.min(1200, Number(height) || 620)),
+    isPublic ? 1 : 0,
+    sort,
+    stamp,
+    stamp,
+  );
+  return getProject(id);
+}
+
+export function updateProject(id, patch = {}) {
+  const current = getProject(id);
+  if (!current) return null;
+  const fields = [];
+  const values = [];
+  const strings = ['title', 'description', 'coverUrl', 'entryUrl'];
+  const columns = { title: 'title', description: 'description', coverUrl: 'cover_url', entryUrl: 'entry_url' };
+  for (const key of strings) {
+    if (typeof patch[key] === 'string') {
+      const value = patch[key].trim();
+      if (key === 'title' && !value) continue;
+      fields.push(`${columns[key]} = ?`);
+      values.push(value);
+    }
+  }
+  if (typeof patch.kind === 'string' && ['game', 'demo', 'concept'].includes(patch.kind)) {
+    fields.push('kind = ?');
+    values.push(patch.kind);
+  }
+  if (patch.width !== undefined) {
+    fields.push('width = ?');
+    values.push(Math.max(320, Math.min(1920, Number(patch.width) || 960)));
+  }
+  if (patch.height !== undefined) {
+    fields.push('height = ?');
+    values.push(Math.max(240, Math.min(1200, Number(patch.height) || 620)));
+  }
+  if (typeof patch.isPublic === 'boolean') {
+    fields.push('is_public = ?');
+    values.push(patch.isPublic ? 1 : 0);
+  }
+  if (patch.sortOrder !== undefined) {
+    fields.push('sort_order = ?');
+    values.push(Number(patch.sortOrder) || 0);
+  }
+  if (!fields.length) return current;
+  fields.push('updated_at = ?');
+  values.push(now(), id);
+  db.prepare(`UPDATE projects SET ${fields.join(', ')} WHERE id = ?`).run(...values);
+  return getProject(id);
+}
+
+export function deleteProject(id) {
+  return db.prepare('DELETE FROM projects WHERE id = ?').run(id).changes > 0;
 }
 
 export function databasePath() {

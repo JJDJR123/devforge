@@ -9,6 +9,7 @@ export const DEFAULT_PAGE_COPY: Record<PageCopyKey, PageCopy> = {
   chat: { title: '聊天室', description: '成员聊天室，管理员也可以参与。' },
   friends: { title: '好友', description: '添加学习搭子，发私信和图片。' },
   settings: { title: '调整你的工作台', description: '外观、账号和数据都在这里管理。改动会立即生效。' },
+  projects: { title: '小项目', description: '放 Godot Web 导出、游戏 Demo 和概念图。首页点卡片会在小窗口里直接游玩。' },
 };
 
 export function pageCopyKeyForPath(pathname: string): PageCopyKey | null {
@@ -16,6 +17,7 @@ export function pageCopyKeyForPath(pathname: string): PageCopyKey | null {
   if (pathname.startsWith('/kb')) return 'knowledge';
   if (pathname.startsWith('/assets')) return 'assets';
   if (pathname.startsWith('/portfolio')) return 'portfolio';
+  if (pathname.startsWith('/projects')) return 'projects';
   if (pathname.startsWith('/accounts') || pathname.startsWith('/requests') || pathname.startsWith('/invites') || pathname.startsWith('/mailbox')) return 'accounts';
   if (pathname.startsWith('/chat')) return 'chat';
   if (pathname.startsWith('/friends')) return 'friends';

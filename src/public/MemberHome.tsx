@@ -4,6 +4,7 @@ import { ArrowUpRight, BookOpen, Search, Sparkles } from 'lucide-react';
 import { api } from '../api';
 import type { Module, PublicBootstrap } from '../types';
 import { ModuleIconContent } from '../components/ModuleIcon';
+import { ProjectShowcase } from '../components/ProjectShowcase';
 import { extractPlainText, firstImageUrl, formatNumber, formatRelativeTime, moduleTreeStats } from '../utils';
 import '../styles/forge-dashboard.css';
 
@@ -187,6 +188,8 @@ export function MemberHome({ data, onOpenSearch, guest = false }: { data: Public
           </div>
         )}
       </section>
+
+      <ProjectShowcase />
 
       <footer className="fd-footer">
         <span>{data.site.name} · {guest ? 'PUBLIC READ ONLY' : 'MEMBER READ ONLY'}</span>

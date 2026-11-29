@@ -14,6 +14,7 @@ import type {
   Breadcrumb,
   MemberAsset,
   MemberKbDoc,
+  ProjectItem,
   ChatMessage,
   Suggestion,
   InviteCode,
@@ -240,6 +241,44 @@ export const api = {
 
   publicKb: (q = '') =>
     request<{ docs: MemberKbDoc[] }>(`/api/public/kb?q=${encodeURIComponent(q)}`),
+
+  publicProjects: () =>
+    request<{ projects: ProjectItem[] }>('/api/public/projects'),
+
+  projects: () =>
+    request<{ projects: ProjectItem[] }>('/api/projects'),
+
+  createProject: (input: Partial<ProjectItem>) =>
+    request<{ project: ProjectItem }>('/api/projects', { method: 'POST', body: input }),
+
+  updateProject: (id: string, input: Partial<ProjectItem>) =>
+    request<{ project: ProjectItem }>(`/api/projects/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }),
+
+  deleteProject: (id: string) =>
+    request<{ ok: true }>(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  uploadProjectArchive: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return new Promise<{ project: ProjectItem; entry: string }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `/api/projects/${encodeURIComponent(id)}/archive`);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.onerror = () => reject(new ApiError('网络连接失败，请检查网络后重试。', 0, 'NETWORK_ERROR'));
+      xhr.onload = () => {
+        let data: { project?: ProjectItem; entry?: string; message?: string; error?: string } = {};
+        try { data = JSON.parse(xhr.responseText); } catch { /* non-JSON proxy error */ }
+        if (xhr.status >= 200 && xhr.status < 300 && data.project) {
+          resolve({ project: data.project, entry: data.entry || '' });
+          return;
+        }
+        if (xhr.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+        reject(new ApiError(data.message || 'ZIP 上传失败。', xhr.status, data.error || 'ARCHIVE_FAILED'));
+      };
+      xhr.send(form);
+    });
+  },
 
   memberAssets: () =>
     request<{ assets: MemberAsset[] }>('/api/member/assets'),

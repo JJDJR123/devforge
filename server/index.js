@@ -139,6 +139,11 @@ import {
   KB_STATUSES,
   listAssets,
   listModules,
+  listProjects,
+  getProject,
+  createProject,
+  updateProject,
+  deleteProject,
   moduleSubtreeIds,
   reorderModules,
   reorderPages,
@@ -154,6 +159,7 @@ import {
   updateSiteSettings,
   updateUsername,
 } from './db.js';
+import { installGameArchive, removeGameArchive, resolveGameFile } from './game-archive.js';
 import { chatWithAI, AIError, getAIStatus, setAIModel } from './ai.js';
 
 const app = Fastify({
@@ -259,7 +265,7 @@ app.addHook('onRequest', async (req, reply) => {
 app.addHook('onSend', async (req, reply, payload) => {
   reply.header('X-Content-Type-Options', 'nosniff');
   reply.header('Referrer-Policy', 'same-origin');
-  reply.header('X-Frame-Options', 'DENY');
+  reply.header('X-Frame-Options', req.url.startsWith('/games/') || req.url.startsWith('/games-static/') ? 'SAMEORIGIN' : 'DENY');
   if (req.url.startsWith('/api/') || req.url.startsWith('/admin')) {
     reply.header('X-Robots-Tag', 'noindex, nofollow, noarchive');
   }
@@ -940,6 +946,111 @@ app.get('/api/public/kb', async (req) => ({
     limit: 300,
   }),
 }));
+
+app.get('/api/public/projects', async () => ({ projects: listProjects({ publicOnly: true }) }));
+
+app.get('/api/projects', { preHandler: requireAuth }, async () => ({ projects: listProjects() }));
+
+app.post('/api/projects', { preHandler: requireAuth }, async (req, reply) => {
+  const body = req.body || {};
+  const title = String(body.title || '').trim();
+  if (!title) return fail(reply, 400, 'TITLE_REQUIRED', '给小项目起一个名字。');
+  const project = createProject({
+    title,
+    description: body.description,
+    kind: body.kind,
+    coverUrl: body.coverUrl,
+    entryUrl: body.entryUrl,
+    width: body.width,
+    height: body.height,
+    isPublic: body.isPublic !== false,
+  });
+  return { project };
+});
+
+app.patch('/api/projects/:id', { preHandler: requireAuth }, async (req, reply) => {
+  if (!getProject(req.params.id)) return fail(reply, 404, 'NOT_FOUND', '小项目不存在。');
+  const project = updateProject(req.params.id, req.body || {});
+  return { project };
+});
+
+app.delete('/api/projects/:id', { preHandler: requireAuth }, async (req, reply) => {
+  if (!getProject(req.params.id)) return fail(reply, 404, 'NOT_FOUND', '小项目不存在。');
+  deleteProject(req.params.id);
+  removeGameArchive(req.params.id);
+  return { ok: true };
+});
+
+app.post('/api/projects/:id/archive', { preHandler: requireAuth }, async (req, reply) => {
+  const project = getProject(req.params.id);
+  if (!project) return fail(reply, 404, 'NOT_FOUND', '小项目不存在。');
+  let part;
+  try {
+    part = await req.file();
+  } catch {
+    return fail(reply, 400, 'UPLOAD_FAILED', '上传失败，请重试。');
+  }
+  if (!part) return fail(reply, 400, 'NO_FILE', '请选择一个 ZIP 文件。');
+  try {
+    const buffer = await part.toBuffer();
+    const installed = installGameArchive(project.id, buffer);
+    const updated = updateProject(project.id, { entryUrl: installed.entryUrl });
+    return { project: updated, entry: installed.entry };
+  } catch (error) {
+    return fail(reply, 400, 'ARCHIVE_INVALID', error?.message || 'ZIP 解析失败。');
+  }
+});
+
+const GAME_MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.pck': 'application/octet-stream',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ogg': 'audio/ogg',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.ico': 'image/x-icon',
+};
+
+app.get('/games/:id/*', async (req, reply) => {
+  const id = String(req.params.id || '');
+  if (!getProject(id)) return fail(reply, 404, 'NOT_FOUND', '小项目不存在。');
+  const file = resolveGameFile(id, req.params['*'] || 'index.html');
+  if (!file) return fail(reply, 404, 'NOT_FOUND', '游戏文件不存在。');
+  const ext = path.extname(file).toLowerCase();
+  reply.header('Cross-Origin-Opener-Policy', 'same-origin');
+  reply.header('Cross-Origin-Embedder-Policy', 'require-corp');
+  reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
+  reply.header('Cache-Control', 'public, max-age=300');
+  return reply.type(GAME_MIME[ext] || 'application/octet-stream').send(fs.createReadStream(file));
+});
+
+app.get('/games-static/:id/*', async (req, reply) => {
+  const root = path.resolve(DIST_DIR, 'games-static');
+  const id = String(req.params.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  const clean = String(req.params['*'] || 'index.html').replaceAll('\\', '/').replace(/^\/+/, '');
+  const file = path.resolve(root, id, clean);
+  if (!file.startsWith(path.resolve(root, id) + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    return fail(reply, 404, 'NOT_FOUND', '游戏文件不存在。');
+  }
+  const ext = path.extname(file).toLowerCase();
+  reply.header('Cross-Origin-Opener-Policy', 'same-origin');
+  reply.header('Cross-Origin-Embedder-Policy', 'require-corp');
+  reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
+  reply.header('Cache-Control', 'public, max-age=300');
+  return reply.type(GAME_MIME[ext] || 'application/octet-stream').send(fs.createReadStream(file));
+});
 
 /* ------------------------------------------------------------------ */
 /* member read-only portal                                             */

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import {
   BookOpen,
   Briefcase,
+  Gamepad2,
   Images,
   LayoutDashboard,
   Megaphone,
@@ -29,6 +30,7 @@ import { SettingsView } from '../views/SettingsView';
 import { KnowledgeView } from '../views/KnowledgeView';
 import { AssetsView } from '../views/AssetsView';
 import { PortfolioView } from '../views/PortfolioView';
+import { ProjectsView } from '../views/ProjectsView';
 import { AccountAdminView } from '../views/AccountAdminView';
 import { ChatView } from '../views/ChatView';
 import { FriendsView } from '../views/FriendsView';
@@ -48,6 +50,7 @@ export function Shell() {
     { label: '知识库', path: '/kb', icon: BookOpen },
     { label: '素材库', path: '/assets', icon: Images },
     { label: '作品集', path: '/portfolio', icon: Briefcase },
+    { label: '小项目', path: '/projects', icon: Gamepad2 },
     { label: '账号管理', path: '/accounts', icon: Users },
     { label: '聊天室', path: '/chat', icon: MessageCircle },
     { label: '好友', path: '/friends', icon: UserRound },
@@ -93,6 +96,8 @@ export function Shell() {
             ? '素材库'
             : location.pathname.startsWith('/portfolio')
               ? '作品集'
+              : location.pathname.startsWith('/projects')
+                ? '小项目'
               : location.pathname.startsWith('/requests')
               ? '账号管理'
               : location.pathname.startsWith('/chat')
@@ -196,6 +201,7 @@ export function Shell() {
             <Route path="/kb" element={<KnowledgeView />} />
             <Route path="/assets" element={<AssetsView />} />
             <Route path="/portfolio" element={<PortfolioView />} />
+            <Route path="/projects" element={<ProjectsView />} />
             <Route path="/accounts" element={<AccountAdminView />} />
             <Route path="/requests" element={<Navigate to="/accounts?tab=requests" replace />} />
             <Route path="/invites" element={<Navigate to="/accounts?tab=invites" replace />} />

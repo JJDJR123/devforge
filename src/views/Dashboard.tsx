@@ -20,6 +20,7 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { DropdownMenu } from '../components/DropdownMenu';
 import { ModuleDialog } from '../components/ModuleDialog';
 import { ModuleIconContent } from '../components/ModuleIcon';
+import { ProjectShowcase } from '../components/ProjectShowcase';
 import type { Module } from '../types';
 import { extractPlainText, firstImageUrl, formatNumber, formatRelativeTime, moduleTreeStats, todayLabel } from '../utils';
 import { pageCopyOf } from '../pageCopy';
@@ -215,92 +216,7 @@ export function Dashboard() {
         )}
       </section>
 
-      <section className="fd-section">
-        <div className="fd-section-head">
-          <div>
-            <span className="fd-eyebrow">MODULES / 我的内容</span>
-            <h2>按项目继续</h2>
-          </div>
-          <button type="button" className="fd-text-link" onClick={() => setModuleDialog({ open: true, module: null })}><Plus size={14} /> 新建模块</button>
-        </div>
-
-        {topModules.length === 0 ? (
-          <div className="fd-empty">
-            <FolderPlus size={26} />
-            <h3>还没有模块</h3>
-            <p>先建一个「Godot 入门」，或者任何你正在研究的方向。</p>
-            <button type="button" className="btn btn-primary" onClick={() => setModuleDialog({ open: true, module: null })}>
-              <Plus size={16} /> 创建第一个模块
-            </button>
-          </div>
-        ) : (
-          <div className="fd-module-grid">
-            {topModules.map((module) => {
-              const tree = moduleTreeStats(modules, pages, module.id);
-              const progress = tree.todoTotal
-                ? Math.round((tree.todoDone / tree.todoTotal) * 100)
-                : Math.max(8, Math.round((tree.chars / Math.max(1, data.stats.chars)) * 100));
-              return (
-                <article
-                  key={module.id}
-                  className="fd-module-card"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => navigate(`/module/${module.id}`)}
-                  onKeyDown={(event) => {
-                    if (event.target !== event.currentTarget) return;
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      navigate(`/module/${module.id}`);
-                    }
-                  }}
-                >
-                  <div className="fd-module-cover">
-                    {moduleIcon(module)}
-                    <span className="fd-module-cover-title">{module.title}</span>
-                    <div className="fd-module-menu" onClick={(event) => event.stopPropagation()}>
-                      <DropdownMenu
-                        trigger={(
-                          <button type="button" className="icon-btn" aria-label="模块菜单"><MoreHorizontal size={15} /></button>
-                        )}
-                        items={[
-                          { label: '打开模块', icon: ArrowRight, onSelect: () => navigate(`/module/${module.id}`) },
-                          { label: '新建子模块', icon: FolderPlus, onSelect: () => setModuleDialog({ open: true, module: null, parentId: module.id, parentTitle: module.title }) },
-                          { label: '新建页面', icon: FilePlus2, onSelect: () => { void addPage(module.id); } },
-                          { label: '编辑模块', icon: Pencil, onSelect: () => setModuleDialog({ open: true, module }) },
-                          { label: module.isPublic ? '设为私密' : '公开到网站', icon: module.isPublic ? Lock : Globe2, onSelect: () => { void togglePublic(module); } },
-                          { label: '', separator: true, onSelect: () => undefined },
-                          { label: '删除模块', icon: Trash2, danger: true, onSelect: () => { void deleteModule(module); } },
-                        ]}
-                      />
-                    </div>
-                  </div>
-                  <div className="fd-module-body">
-                    <div className="fd-module-title">
-                      <strong>{module.title}</strong>
-                      <span>{module.isPublic ? '公开' : '私密'}</span>
-                    </div>
-                    <span className="fd-card-meta">
-                      {tree.moduleCount ? `${tree.moduleCount} 个小模块 · ` : ''}
-                      {tree.pageCount} 张页面 · {formatNumber(tree.chars)} 字
-                    </span>
-                    <div className="fd-progress"><span style={{ width: `${progress}%` }} /></div>
-                    <span className="fd-card-foot">
-                      {tree.todoTotal ? `任务 ${tree.todoDone}/${tree.todoTotal}` : '还没有任务'}
-                      <ArrowUpRight size={13} />
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
-            <button type="button" className="fd-module-card fd-module-new" onClick={() => setModuleDialog({ open: true, module: null })}>
-              <FolderPlus size={20} />
-              <strong>新建模块</strong>
-              <span>把下一个方向放进工作台</span>
-            </button>
-          </div>
-        )}
-      </section>
+      <ProjectShowcase admin />
 
       <footer className="fd-footer">
         <span>{data.site.name} / BUILD {data.system.version}</span>
