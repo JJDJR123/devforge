@@ -497,6 +497,11 @@ function migrate() {
     db.exec('PRAGMA user_version = 23;');
   }
 
+  if (version < 24) {
+    db.prepare("UPDATE projects SET cover_url = '/games-static/frog/frog-cover.png' WHERE id = 'wawawa-frog' AND cover_url = '/games-static/frog/wawawa.png'").run();
+    db.exec('PRAGMA user_version = 24;');
+  }
+
   const stamp = now();
   db.prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
     .run('theme', JSON.stringify(DEFAULT_THEME), stamp);

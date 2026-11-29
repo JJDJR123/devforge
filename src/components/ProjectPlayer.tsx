@@ -1,9 +1,12 @@
-import { useEffect } from 'react';
-import { ExternalLink, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ExternalLink, Loader2, X } from 'lucide-react';
 import type { ProjectItem } from '../types';
 import '../styles/projects.css';
 
 export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onClose: () => void }) {
+  const [frameSrc, setFrameSrc] = useState(project.entryUrl);
+  const [loading, setLoading] = useState(project.kind !== 'concept' && !!project.entryUrl);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -16,6 +19,45 @@ export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onCl
       document.body.style.overflow = previous;
     };
   }, [onClose]);
+
+  useEffect(() => {
+    if (project.kind === 'concept' || !project.entryUrl) {
+      setFrameSrc(project.entryUrl);
+      setLoading(false);
+      return;
+    }
+    const entry = project.entryUrl;
+    if (!entry.startsWith('/games/') && !entry.startsWith('/games-static/')) {
+      setFrameSrc(entry);
+      setLoading(true);
+      return;
+    }
+    let objectUrl = '';
+    let cancelled = false;
+    setLoading(true);
+    fetch(entry, { credentials: 'same-origin' })
+      .then((response) => {
+        if (!response.ok) throw new Error('game entry failed');
+        return response.text();
+      })
+      .then((html) => {
+        if (cancelled) return;
+        const base = new URL('.', new URL(entry, window.location.origin)).href;
+        const withBase = /<head[^>]*>/i.test(html)
+          ? html.replace(/<head([^>]*)>/i, `<head$1><base href="${base}">`)
+          : `<!doctype html><html><head><base href="${base}"></head><body>${html}</body></html>`;
+        objectUrl = URL.createObjectURL(new Blob([withBase], { type: 'text/html' }));
+        setFrameSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setFrameSrc(entry);
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [project.entryUrl, project.kind]);
 
   const playable = project.kind !== 'concept' && project.entryUrl;
   const width = Math.max(320, Math.min(1280, project.width || 960));
@@ -43,14 +85,17 @@ export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onCl
         </header>
         <div className="project-player-body">
           {playable ? (
-            <iframe
-              src={project.entryUrl}
-              title={project.title}
-              width="100%"
-              height="100%"
-              allow="fullscreen; autoplay; gamepad; clipboard-write; cross-origin-isolated"
-              allowFullScreen
-            />
+            <>
+              <iframe
+                src={frameSrc}
+                title={project.title}
+                width="100%"
+                height="100%"
+                allow="fullscreen; autoplay; gamepad; clipboard-write; cross-origin-isolated"
+                allowFullScreen
+              />
+              {loading ? <div className="project-player-loading"><Loader2 size={18} className="spin" /> 正在载入游戏…</div> : null}
+            </>
           ) : project.coverUrl ? (
             <figure className="project-player-concept">
               <img src={project.coverUrl} alt={project.title} />
