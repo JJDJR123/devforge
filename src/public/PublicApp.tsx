@@ -164,10 +164,10 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
     { label: '好友', path: '/friends', icon: UserRound },
   ] : [
     { label: '公开首页', path: '/', icon: Globe2 },
-    ...(data.site.visibility?.knowledge !== false ? [{ label: '成员知识库', path: '/kb', icon: Lock }] : []),
-    ...(data.site.visibility?.mailbox !== false ? [{ label: '站内信箱', path: '/mailbox', icon: Lock }] : []),
-    ...(data.site.visibility?.chat ? [{ label: '成员聊天室', path: '/chat', icon: Lock }] : []),
-    ...(data.site.visibility?.friends ? [{ label: '好友与私信', path: '/friends', icon: Lock }] : []),
+    ...(data.site.visibility?.knowledge !== false ? [{ label: '公开知识库', path: '/kb', icon: Lock, locked: false }] : []),
+    ...(data.site.visibility?.mailbox !== false ? [{ label: '站内信箱', path: '/mailbox', icon: Lock, locked: true }] : []),
+    ...(data.site.visibility?.chat ? [{ label: '成员聊天室', path: '/chat', icon: Lock, locked: true }] : []),
+    ...(data.site.visibility?.friends ? [{ label: '好友与私信', path: '/friends', icon: Lock, locked: true }] : []),
   ];
 
   const isTopActive = (path: string) => path === '/'
@@ -216,7 +216,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
                 >
                   <Icon size={14} />
                   <span>{item.label}</span>
-                  {!member ? <em>申请</em> : null}
+                  {!member && 'locked' in item && item.locked ? <em>申请</em> : null}
                 </button>
               );
             })}
@@ -289,7 +289,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
             {member ? <Route path="/chat" element={<ChatView member />} /> : null}
             {member ? <Route path="/mailbox" element={<MailboxView />} /> : null}
             {member ? <Route path="/friends" element={<FriendsView member />} /> : null}
-            {!member && data.site.visibility?.knowledge !== false ? <Route path="/kb" element={<GuestPreview feature="kb" />} /> : null}
+            {!member && data.site.visibility?.knowledge !== false ? <Route path="/kb" element={<MemberKbView publicMode />} /> : null}
             {!member && data.site.visibility?.chat ? <Route path="/chat" element={<GuestPreview feature="chat" />} /> : null}
             {!member && data.site.visibility?.mailbox !== false ? <Route path="/mailbox" element={<GuestPreview feature="mailbox" />} /> : null}
             {!member && data.site.visibility?.friends ? <Route path="/friends" element={<GuestPreview feature="friends" />} /> : null}

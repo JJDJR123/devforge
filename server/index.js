@@ -933,6 +933,14 @@ app.get('/api/public/search', async (req) => {
   return { query: q, results: searchPublicPages(q, 30) };
 });
 
+app.get('/api/public/kb', async (req) => ({
+  docs: listMemberKbDocs({
+    q: String(req.query?.q || '').trim(),
+    kind: String(req.query?.kind || ''),
+    limit: 300,
+  }),
+}));
+
 /* ------------------------------------------------------------------ */
 /* member read-only portal                                             */
 /* ------------------------------------------------------------------ */

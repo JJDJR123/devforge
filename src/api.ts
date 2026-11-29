@@ -238,6 +238,9 @@ export const api = {
   memberKb: (q = '') =>
     request<{ docs: MemberKbDoc[] }>(`/api/member/kb?q=${encodeURIComponent(q)}`),
 
+  publicKb: (q = '') =>
+    request<{ docs: MemberKbDoc[] }>(`/api/public/kb?q=${encodeURIComponent(q)}`),
+
   memberAssets: () =>
     request<{ assets: MemberAsset[] }>('/api/member/assets'),
 

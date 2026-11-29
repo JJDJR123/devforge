@@ -4,7 +4,7 @@ import { api } from '../api';
 import type { MemberKbDoc } from '../types';
 import { getErrorMessage } from '../utils';
 
-export function MemberKbView() {
+export function MemberKbView({ publicMode = false }: { publicMode?: boolean }) {
   const [docs, setDocs] = useState<MemberKbDoc[]>([]);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<MemberKbDoc | null>(null);
@@ -16,7 +16,8 @@ export function MemberKbView() {
     setLoading(true);
     setError('');
     const timer = setTimeout(() => {
-      api.memberKb(query)
+      const loadDocs = publicMode ? api.publicKb(query) : api.memberKb(query);
+      loadDocs
         .then((result) => {
           if (cancelled) return;
           setDocs(result.docs);
@@ -26,7 +27,7 @@ export function MemberKbView() {
         .finally(() => { if (!cancelled) setLoading(false); });
     }, 180);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [query]);
+  }, [query, publicMode]);
 
   const selectedTags = useMemo(() => selected?.tags || [], [selected]);
 
@@ -34,9 +35,9 @@ export function MemberKbView() {
     <div className="member-view">
       <header className="member-head">
         <div>
-          <span className="eyebrow">MEMBER / KNOWLEDGE</span>
-          <h1>成员知识库</h1>
-          <p>只显示管理员发布并对成员开放的内容。不能编辑、删除或发布。</p>
+          <span className="eyebrow">{publicMode ? 'PUBLIC / KNOWLEDGE' : 'MEMBER / KNOWLEDGE'}</span>
+          <h1>{publicMode ? '公开知识库' : '成员知识库'}</h1>
+          <p>{publicMode ? '管理员已发布的知识库条目，游客可以直接阅读。' : '只显示管理员发布并对成员开放的内容。不能编辑、删除或发布。'}</p>
         </div>
         <div className="member-search">
           <Search size={15} />
@@ -48,7 +49,7 @@ export function MemberKbView() {
       {loading && !docs.length ? (
         <div className="assets-empty"><Loader2 size={22} className="spin" /><p>正在读取知识库…</p></div>
       ) : docs.length === 0 ? (
-        <div className="assets-empty"><BookOpen size={26} /><p>还没有对成员开放的知识库条目。</p></div>
+        <div className="assets-empty"><BookOpen size={26} /><p>{publicMode ? '还没有公开的知识库条目。' : '还没有对成员开放的知识库条目。'}</p></div>
       ) : (
         <div className="member-kb-layout">
           <aside className="member-kb-list">
