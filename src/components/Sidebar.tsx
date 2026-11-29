@@ -9,8 +9,8 @@ import {
   FilePlus2,
   FolderPlus,
   Globe2,
-  GripVertical,
   Lock,
+  GripVertical,
   LogOut,
   MoreHorizontal,
   Pencil,
@@ -586,6 +586,7 @@ function PageNode({
         <button type="button" className="side-page-link" onClick={() => onNavigate(`/page/${page.id}`)}>
           <span className="side-page-icon">{page.icon}</span>
           <span className="side-page-title">{page.title || '未命名页面'}</span>
+          {page.locked ? <Lock size={9} className="side-page-lock" /> : null}
         </button>
       </div>
       {!isCollapsed && children.length ? (

@@ -286,6 +286,7 @@ export type PageMeta = {
   chars: number;
   todoTotal: number;
   todoDone: number;
+  locked: boolean;
   createdAt: string;
   updatedAt: string;
 };

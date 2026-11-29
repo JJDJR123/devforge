@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
 import { zh } from '@blocknote/core/locales';
@@ -26,18 +27,56 @@ export function PublicBlockEditor({
       ? (wikiLinksToMarks(blocks, pages, modules) as unknown as PartialBlock[])
       : undefined,
   });
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleLinkClick = (event: MouseEvent) => {
+      if (!onLinkClick) return;
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest?.('a[href]');
+      if (!anchor || !anchor.closest('.public-editor')) return;
+      const href = anchor.getAttribute('href') || '';
+      if (!href || href.startsWith('#') || href.startsWith('mailto:')) return;
+      if (!/^\/(page|module)\//.test(href) && !/^https?:\/\//i.test(href)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      onLinkClick(href);
+    };
+    document.addEventListener('click', handleLinkClick, true);
+    return () => document.removeEventListener('click', handleLinkClick, true);
+  }, [onLinkClick]);
+
+  useEffect(() => {
+    if (!onLinkClick) return;
+    const originalOpen = window.open;
+    const patchedOpen: typeof window.open = (url, target, features) => {
+      const href = typeof url === 'string' ? url : url?.toString() || '';
+      if (/^https?:\/\//i.test(href)) {
+        onLinkClick(href);
+        return null;
+      }
+      return originalOpen.call(window, url, target, features);
+    };
+    window.open = patchedOpen;
+    return () => { window.open = originalOpen; };
+  }, [onLinkClick]);
 
   return (
     <div
+      ref={wrapRef}
       className="public-editor-wrap"
       onClickCapture={(event) => {
         if (!onLinkClick) return;
         const target = event.target as HTMLElement;
-        const anchor = target.closest<HTMLAnchorElement>('a[href^="/page/"], a[href^="/module/"]');
+        const anchor = target.closest<HTMLAnchorElement>('a[href]');
         if (!anchor || !anchor.closest('.public-editor')) return;
+        const href = anchor.getAttribute('href') || '';
+        if (!href || href.startsWith('#') || href.startsWith('mailto:')) return;
+        if (!/^\/(page|module)\//.test(href) && !/^https?:\/\//i.test(href)) return;
         event.preventDefault();
         event.stopPropagation();
-        onLinkClick(anchor.getAttribute('href') || '');
+        onLinkClick(href);
       }}
       onDragStart={(event) => {
         const target = event.target as HTMLElement;

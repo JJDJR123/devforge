@@ -4123,3 +4123,41 @@ html[data-preset="paper"] .auth-legal { color: var(--faint); }
 .visibility-row em { color: var(--faint); font-size: 8px; font-style: normal; }
 .visibility-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 @media (max-width: 700px) { .visibility-grid { grid-template-columns: 1fr; } }
+
+.page-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--faint);
+  font: inherit;
+  font-size: 8px;
+  cursor: pointer;
+}
+.page-lock.is-locked { border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.page-lock:hover { border-color: var(--line-strong); }
+.side-page-lock { flex: 0 0 auto; color: var(--accent); opacity: .7; margin-left: 2px; }
+@media (max-width: 900px) {
+  .page-lock { font-size: 0; gap: 0; padding: 0 6px; }
+}
+
+.wiki-preview-foot-actions { display: inline-flex; align-items: center; gap: 10px; }
+.wiki-preview-goto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 8px;
+  cursor: pointer;
+}
+.wiki-preview-goto:hover { border-color: var(--accent); }
+.wiki-preview-external-url { display: block; overflow: hidden; margin-top: 10px; padding: 8px; border: 1px dashed var(--line-strong); color: var(--muted); font-family: var(--font-mono); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }

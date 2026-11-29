@@ -502,6 +502,16 @@ function migrate() {
     db.exec('PRAGMA user_version = 24;');
   }
 
+  if (version < 25) {
+    const columns = db.prepare('PRAGMA table_info(pages)').all().map((column) => column.name);
+    if (!columns.includes('locked')) {
+      db.exec('ALTER TABLE pages ADD COLUMN locked INTEGER NOT NULL DEFAULT 0');
+      // Pages that already have content are "edited"; lock them for deletion.
+      db.exec("UPDATE pages SET locked = 1 WHERE length(trim(search_text)) > 0");
+    }
+    db.exec('PRAGMA user_version = 25;');
+  }
+
   const stamp = now();
   db.prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
     .run('theme', JSON.stringify(DEFAULT_THEME), stamp);
@@ -1058,6 +1068,7 @@ const pageMetaFromRow = (row) => row && ({
   chars: row.chars ?? 0,
   todoTotal: row.todo_total ?? 0,
   todoDone: row.todo_done ?? 0,
+  locked: !!row.locked,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -1065,7 +1076,7 @@ const pageMetaFromRow = (row) => row && ({
 export function listPageMeta() {
   return db.prepare(`
     SELECT id, module_id, parent_id, title, icon, sort_order, created_at, updated_at,
-           todo_total, todo_done, LENGTH(search_text) AS chars
+           todo_total, todo_done, locked, LENGTH(search_text) AS chars
     FROM pages
     ORDER BY module_id ASC, sort_order ASC, created_at ASC
   `).all().map(pageMetaFromRow);
@@ -1075,7 +1086,7 @@ export function listPublicPageMeta() {
   const ids = publicModuleIdSet();
   return db.prepare(`
     SELECT id, module_id, parent_id, title, icon, sort_order, created_at, updated_at,
-           todo_total, todo_done, LENGTH(search_text) AS chars
+           todo_total, todo_done, locked, LENGTH(search_text) AS chars
     FROM pages
     ORDER BY module_id ASC, sort_order ASC, created_at ASC
   `).all().filter((row) => ids.has(row.module_id)).map(pageMetaFromRow);
@@ -1085,7 +1096,7 @@ export function listPublicRecentPages(limit = 6) {
   const ids = publicModuleIdSet();
   return db.prepare(`
     SELECT id, module_id, parent_id, title, icon, sort_order, created_at, updated_at,
-           todo_total, todo_done, LENGTH(search_text) AS chars
+           todo_total, todo_done, locked, LENGTH(search_text) AS chars
     FROM pages
     ORDER BY updated_at DESC
   `).all().filter((row) => ids.has(row.module_id)).slice(0, limit).map(pageMetaFromRow);
@@ -1094,7 +1105,7 @@ export function listPublicRecentPages(limit = 6) {
 export function listRecentPages(limit = 6) {
   return db.prepare(`
     SELECT id, module_id, parent_id, title, icon, sort_order, created_at, updated_at,
-           todo_total, todo_done, LENGTH(search_text) AS chars
+           todo_total, todo_done, locked, LENGTH(search_text) AS chars
     FROM pages
     ORDER BY updated_at DESC
     LIMIT ?
@@ -1206,6 +1217,7 @@ export function updatePageMeta(id, patch) {
   if (typeof patch.title === 'string') { fields.push('title = ?'); values.push(patch.title); }
   if (typeof patch.icon === 'string') { fields.push('icon = ?'); values.push(patch.icon); }
   if (!fields.length) return getPage(id);
+  fields.push('locked = 1');
   fields.push('updated_at = ?');
   values.push(now(), id);
   db.prepare(`UPDATE pages SET ${fields.join(', ')} WHERE id = ?`).run(...values);
@@ -1221,11 +1233,52 @@ export function updatePageContent(id, blocks, searchText) {
   const todo = countTodoBlocks(safeBlocks);
   db.prepare(`
     UPDATE pages
-    SET blocks = ?, search_text = ?, todo_total = ?, todo_done = ?, updated_at = ?
+    SET blocks = ?, search_text = ?, todo_total = ?, todo_done = ?, locked = 1, updated_at = ?
     WHERE id = ?
   `).run(JSON.stringify(safeBlocks), text, todo.total, todo.done, now(), id);
   rebuildPageLinks(id);
-  return db.prepare('SELECT updated_at, todo_total, todo_done FROM pages WHERE id = ?').get(id);
+  return db.prepare('SELECT updated_at, todo_total, todo_done, locked FROM pages WHERE id = ?').get(id);
+}
+
+export function setPageLocked(id, locked) {
+  db.prepare('UPDATE pages SET locked = ? WHERE id = ?').run(locked ? 1 : 0, id);
+  return getPage(id);
+}
+
+export function lockedPagesInPageTree(id) {
+  const rows = db.prepare('SELECT id, parent_id, title, locked FROM pages').all();
+  const byParent = new Map();
+  for (const row of rows) {
+    const key = row.parent_id || '';
+    if (!byParent.has(key)) byParent.set(key, []);
+    byParent.get(key).push(row);
+  }
+  const queue = [id];
+  const seen = new Set();
+  const locked = [];
+  while (queue.length) {
+    const current = queue.shift();
+    if (!current || seen.has(current)) continue;
+    seen.add(current);
+    const row = rows.find((item) => item.id === current);
+    if (row?.locked) locked.push({ id: row.id, title: row.title });
+    for (const child of byParent.get(current) || []) queue.push(child.id);
+  }
+  return locked;
+}
+
+export function lockedPagesInModule(moduleId) {
+  return db.prepare(`
+    SELECT id, title FROM pages
+    WHERE module_id IN (
+      WITH RECURSIVE tree(id) AS (
+        SELECT id FROM modules WHERE id = ?
+        UNION ALL
+        SELECT m.id FROM modules m JOIN tree t ON m.parent_id = t.id
+      )
+      SELECT id FROM tree
+    ) AND locked = 1
+  `).all(moduleId);
 }
 
 export function deletePage(id) {

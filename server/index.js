@@ -145,6 +145,9 @@ import {
   createProject,
   updateProject,
   deleteProject,
+  lockedPagesInModule,
+  lockedPagesInPageTree,
+  setPageLocked,
   moduleSubtreeIds,
   reorderModules,
   reorderPages,
@@ -1151,6 +1154,10 @@ app.patch('/api/modules/:id', { preHandler: requireAuth }, async (req, reply) =>
 
 app.delete('/api/modules/:id', { preHandler: requireAuth }, async (req, reply) => {
   if (!getModule(req.params.id)) return fail(reply, 404, 'NOT_FOUND', '模块不存在。');
+  const locked = lockedPagesInModule(req.params.id);
+  if (locked.length) {
+    return fail(reply, 409, 'MODULE_LOCKED', `模块里有 ${locked.length} 个已锁定页面：${locked.map((page) => page.title).join('、')}。请先逐个解锁再删除模块。`);
+  }
   const ids = moduleSubtreeIds(req.params.id);
   const placeholders = ids.map(() => '?').join(', ');
   const count = db.prepare(`SELECT COUNT(*) AS n FROM pages WHERE module_id IN (${placeholders})`).get(...ids).n;
@@ -1214,6 +1221,14 @@ app.patch('/api/pages/:id', { preHandler: requireAuth }, async (req, reply) => {
   return { page: stripBlocks(page) };
 });
 
+app.patch('/api/pages/:id/lock', { preHandler: requireAuth }, async (req, reply) => {
+  const existing = getPage(req.params.id);
+  if (!existing) return fail(reply, 404, 'NOT_FOUND', '页面不存在。');
+  const locked = req.body?.locked !== false;
+  const page = setPageLocked(req.params.id, locked);
+  return { page: stripBlocks(page) };
+});
+
 app.put('/api/pages/:id/content', { preHandler: requireAuth }, async (req, reply) => {
   const existing = getPage(req.params.id);
   if (!existing) return fail(reply, 404, 'NOT_FOUND', '页面不存在。');
@@ -1231,11 +1246,16 @@ app.put('/api/pages/:id/content', { preHandler: requireAuth }, async (req, reply
     updatedAt: result.updated_at,
     todoTotal: result.todo_total,
     todoDone: result.todo_done,
+    locked: !!result.locked,
   };
 });
 
 app.delete('/api/pages/:id', { preHandler: requireAuth }, async (req, reply) => {
   if (!getPage(req.params.id)) return fail(reply, 404, 'NOT_FOUND', '页面不存在。');
+  const locked = lockedPagesInPageTree(req.params.id);
+  if (locked.length) {
+    return fail(reply, 409, 'PAGE_LOCKED', `页面或子页面已锁定：${locked.map((page) => page.title).join('、')}。请先手动解锁。`);
+  }
   deletePage(req.params.id);
   return { ok: true };
 });

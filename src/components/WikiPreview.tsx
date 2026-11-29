@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FileText, FolderTree, Loader2, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ExternalLink, FileText, FolderTree, Globe2, Loader2, X } from 'lucide-react';
 import { api } from '../api';
 import type { Module, Page, PageMeta, Theme } from '../types';
 import { PublicBlockEditor } from '../public/PublicBlockEditor';
@@ -7,10 +8,12 @@ import { PublicBlockEditor } from '../public/PublicBlockEditor';
 type PreviewTarget =
   | { kind: 'page'; id: string }
   | { kind: 'module'; id: string }
+  | { kind: 'external'; href: string }
   | null;
 
 function parseTarget(href: string | null): PreviewTarget {
   if (!href) return null;
+  if (/^https?:\/\//i.test(href)) return { kind: 'external', href };
   const page = href.match(/^\/page\/([^/?#]+)/);
   if (page) return { kind: 'page', id: page[1] };
   const module = href.match(/^\/module\/([^/?#]+)/);
@@ -34,6 +37,7 @@ export function WikiPreview({
   onClose: () => void;
 }) {
   const target = parseTarget(href);
+  const navigate = useNavigate();
   const [page, setPage] = useState<Page | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -57,7 +61,7 @@ export function WikiPreview({
       .catch(() => { if (!cancelled) setError('这个页面不存在，或者没有公开。'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [target?.kind, target?.id, mode]);
+  }, [href, mode]);
 
   useEffect(() => {
     if (!href) return;
@@ -80,8 +84,33 @@ export function WikiPreview({
     ? pages.filter((item) => item.moduleId === target.id)
     : [];
   const pageModule = page ? modules.find((item) => item.id === page.moduleId) : null;
-  const title = target.kind === 'module' ? module?.title || '模块' : page?.title || '页面';
-  const icon = target.kind === 'module' ? module?.icon || '📦' : page?.icon || '📄';
+  const externalUrl = target.kind === 'external' ? target.href : '';
+  const externalHost = (() => {
+    try { return new URL(externalUrl).hostname; } catch { return '外部链接'; }
+  })();
+  const title = target.kind === 'module'
+    ? module?.title || '模块'
+    : target.kind === 'external'
+      ? externalHost
+      : page?.title || '页面';
+  const icon = target.kind === 'module' ? module?.icon || '📦' : target.kind === 'external' ? '🔗' : page?.icon || '📄';
+
+  function goToTarget() {
+    if (!target) return;
+    if (target.kind === 'external') {
+      // Use a real anchor so the public editor's window.open preview guard
+      // cannot swallow the explicit "转到页面" action.
+      const anchor = document.createElement('a');
+      anchor.href = target.href;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.click();
+      return;
+    }
+    if (target.kind === 'page') navigate(`/page/${target.id}`);
+    else navigate(`/module/${target.id}`);
+    onClose();
+  }
 
   return (
     <div className="wiki-preview-backdrop" onMouseDown={onClose}>
@@ -100,7 +129,9 @@ export function WikiPreview({
               <p>
                 {target.kind === 'module'
                   ? `模块 · ${modulePages.length} 个页面`
-                  : pageModule?.title || '页面'}
+                  : target.kind === 'external'
+                    ? '外部链接 · 确认后再打开'
+                    : pageModule?.title || '页面'}
               </p>
             </div>
           </div>
@@ -110,7 +141,13 @@ export function WikiPreview({
         </header>
 
         <div className="wiki-preview-body">
-          {target.kind === 'module' ? (
+          {target.kind === 'external' ? (
+            <div className="wiki-preview-module">
+              <div className="wiki-preview-module-mark"><Globe2 size={22} /></div>
+              <p>这是一个外部链接。小窗只做确认，不会在后台打开新标签。</p>
+              <code className="wiki-preview-external-url">{externalUrl}</code>
+            </div>
+          ) : target.kind === 'module' ? (
             <div className="wiki-preview-module">
               <div className="wiki-preview-module-mark"><FolderTree size={22} /></div>
               <p>这是一个模块。这里列出它直接包含的页面；完整内容可以分别打开页面查看。</p>
@@ -148,7 +185,13 @@ export function WikiPreview({
 
         <footer className="wiki-preview-foot">
           <span>快速预览 · 不离开当前页面</span>
-          <span><kbd>Esc</kbd> 关闭</span>
+          <span className="wiki-preview-foot-actions">
+            <button type="button" className="wiki-preview-goto" onClick={goToTarget}>
+              {target.kind === 'external' ? <ExternalLink size={11} /> : <FileText size={11} />}
+              转到页面
+            </button>
+            <span><kbd>Esc</kbd> 关闭</span>
+          </span>
         </footer>
       </section>
     </div>

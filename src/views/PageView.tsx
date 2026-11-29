@@ -12,6 +12,8 @@ import {
   FileUp,
   Link2,
   Loader2,
+  Lock,
+  LockOpen,
   MoreHorizontal,
   Trash2,
   WandSparkles,
@@ -164,7 +166,7 @@ export function PageView() {
       if (seq !== titleSaveSeq.current) return;
       lastSavedTitle.current = result.page.title;
       applyPageMeta(result.page.id, { title: result.page.title, updatedAt: result.page.updatedAt });
-      setPage((current) => current ? { ...current, title: result.page.title, updatedAt: result.page.updatedAt } : current);
+      setPage((current) => current ? { ...current, title: result.page.title, locked: result.page.locked, updatedAt: result.page.updatedAt } : current);
       titleValue.current = result.page.title;
     } catch (titleError) {
       toast(getErrorMessage(titleError), 'error');
@@ -206,14 +208,16 @@ export function PageView() {
     if (!page) return;
     setIconOpen(false);
     const previous = page.icon;
+    const previousLocked = page.locked;
     setPage({ ...page, icon });
     applyPageMeta(page.id, { icon });
     try {
       const result = await api.updatePageMeta(page.id, { icon });
-      applyPageMeta(page.id, { updatedAt: result.page.updatedAt });
+      setPage((current) => current ? { ...current, locked: result.page.locked } : current);
+      applyPageMeta(page.id, { locked: result.page.locked, updatedAt: result.page.updatedAt });
     } catch (iconError) {
-      setPage((current) => current ? { ...current, icon: previous } : current);
-      applyPageMeta(page.id, { icon: previous });
+      setPage((current) => current ? { ...current, icon: previous, locked: previousLocked } : current);
+      applyPageMeta(page.id, { icon: previous, locked: previousLocked });
       toast(getErrorMessage(iconError), 'error');
     }
   }
@@ -252,6 +256,7 @@ export function PageView() {
             chars,
             todoTotal: saved.todoTotal,
             todoDone: saved.todoDone,
+            locked: true,
             updatedAt: saved.updatedAt,
           });
           setPage((current) => current ? {
@@ -260,6 +265,7 @@ export function PageView() {
             chars,
             todoTotal: saved.todoTotal,
             todoDone: saved.todoDone,
+            locked: true,
             updatedAt: saved.updatedAt,
           } : current);
           setEditorVersion((value) => value + 1);
@@ -325,6 +331,10 @@ export function PageView() {
 
   async function deletePage() {
     if (!page) return;
+    if (page.locked) {
+      toast('这张页面已锁定。先在右上角解锁，再删除。', 'error');
+      return;
+    }
     if (titleTimer.current) clearTimeout(titleTimer.current);
     titleValue.current = '';
     const childCount = (data?.pages || []).filter((item) => item.parentId === page.id).length;
@@ -393,6 +403,7 @@ export function PageView() {
         chars,
         todoTotal: saved.todoTotal,
         todoDone: saved.todoDone,
+        locked: true,
         updatedAt: saved.updatedAt,
       });
       setPage((current) => current ? {
@@ -401,6 +412,7 @@ export function PageView() {
         chars,
         todoTotal: saved.todoTotal,
         todoDone: saved.todoDone,
+        locked: true,
         updatedAt: saved.updatedAt,
       } : current);
       setEditorVersion((value) => value + 1);
@@ -430,6 +442,26 @@ export function PageView() {
     const restored = typographyUndo;
     const ok = await saveTypographyBlocks(restored, '已撤销本次智能排版。');
     if (ok) setTypographyUndo(null);
+  }
+
+  async function togglePageLock() {
+    if (!page) return;
+    if (page.locked) {
+      const ok = await confirm({
+        title: '解锁这张页面？',
+        message: '解锁后页面可以被删除；如果继续编辑，它会再次自动上锁。',
+        confirmText: '解锁页面',
+      });
+      if (!ok) return;
+    }
+    try {
+      const result = await api.setPageLock(page.id, !page.locked);
+      setPage((current) => current ? { ...current, locked: result.page.locked } : current);
+      applyPageMeta(page.id, { locked: result.page.locked });
+      toast(result.page.locked ? '页面已上锁。' : '页面已解锁，可以被删除了。', 'success');
+    } catch (lockError) {
+      toast(getErrorMessage(lockError), 'error');
+    }
   }
 
   async function retrySave() {
@@ -578,6 +610,10 @@ export function PageView() {
           <button type="button" className="btn btn-ghost btn-sm page-typography" onClick={() => setTypographyOpen(true)}>
             <WandSparkles size={15} /> 智能排版
           </button>
+          <button type="button" className={`page-lock${page.locked ? ' is-locked' : ''}`} onClick={() => { void togglePageLock(); }}>
+            {page.locked ? <Lock size={13} /> : <LockOpen size={13} />}
+            {page.locked ? '已锁定' : '未锁定'}
+          </button>
           <DropdownMenu
             trigger={(
               <button type="button" className="btn btn-ghost btn-sm page-import" aria-label="导入 Markdown">
@@ -624,7 +660,7 @@ export function PageView() {
               { label: '新建同级页面', icon: FilePlus2, onSelect: () => { void addSiblingPage(); } },
               { label: '新建子页面', icon: FilePlus2, onSelect: () => { void addSubpage(); } },
               { label: '', separator: true, onSelect: () => undefined },
-              { label: '删除页面', icon: Trash2, danger: true, onSelect: () => { void deletePage(); } },
+              { label: page.locked ? '删除页面（先解锁）' : '删除页面', icon: Trash2, danger: true, onSelect: () => { void deletePage(); } },
             ]}
           />
         </div>
@@ -652,8 +688,8 @@ export function PageView() {
           onStatusChange={setSaveStatus}
           onDocumentChange={(blocks) => { latestBlocks.current = blocks; }}
           onSaved={(updatedAt, chars, todoTotal, todoDone) => {
-            applyPageMeta(page.id, { updatedAt, chars, todoTotal, todoDone });
-            setPage((current) => current ? { ...current, updatedAt, chars, todoTotal, todoDone } : current);
+            applyPageMeta(page.id, { updatedAt, chars, todoTotal, todoDone, locked: true });
+            setPage((current) => current ? { ...current, updatedAt, chars, todoTotal, todoDone, locked: true } : current);
           }}
         />
       </div>

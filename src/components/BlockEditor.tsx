@@ -74,6 +74,7 @@ export function BlockEditor({
   const [status, setStatus] = useState<SaveStatus>('saved');
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
   const [previewHref, setPreviewHref] = useState<string | null>(null);
+  const editorWrapRef = useRef<HTMLDivElement>(null);
   const [activeTextColor, setActiveTextColor] = useState('default');
   const draftRef = useRef<PageDraft | null | undefined>(undefined);
   if (draftRef.current === undefined) {
@@ -225,6 +226,42 @@ export function BlockEditor({
   }, []);
 
   useEffect(() => {
+    const handleLinkClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest?.('a[href]');
+      if (!anchor || !anchor.closest('.devforge-editor')) return;
+      const href = anchor.getAttribute('href') || '';
+      if (!href || href.startsWith('#') || href.startsWith('mailto:')) return;
+      if (!/^\/(page|module)\//.test(href) && !/^https?:\/\//i.test(href)) return;
+      // BlockNote renders external anchors with target="_blank". Capture the
+      // native click before its own handler so the preview is the only window.
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      setPreviewHref(href);
+    };
+    document.addEventListener('click', handleLinkClick, true);
+    return () => document.removeEventListener('click', handleLinkClick, true);
+  }, []);
+
+  useEffect(() => {
+    // ProseMirror opens external links with window.open, bypassing click
+    // prevention. While this editor is mounted, redirect those calls to the
+    // same in-page preview instead of spawning a tab.
+    const originalOpen = window.open;
+    const patchedOpen: typeof window.open = (url, target, features) => {
+      const href = typeof url === 'string' ? url : url?.toString() || '';
+      if (/^https?:\/\//i.test(href)) {
+        setPreviewHref(href);
+        return null;
+      }
+      return originalOpen.call(window, url, target, features);
+    };
+    window.open = patchedOpen;
+    return () => { window.open = originalOpen; };
+  }, []);
+
+  useEffect(() => {
     if (!restoredDraft) return;
     dirty.current = true;
     changeStatus('dirty');
@@ -304,14 +341,20 @@ export function BlockEditor({
 
   return (
     <div
+      ref={editorWrapRef}
       className="editor-wrap"
       onClickCapture={(event) => {
         const target = event.target as HTMLElement;
-        const anchor = target.closest<HTMLAnchorElement>('a[href^="/page/"], a[href^="/module/"]');
+        const anchor = target.closest<HTMLAnchorElement>('a[href]');
         if (!anchor || !anchor.closest('.devforge-editor')) return;
+        const href = anchor.getAttribute('href') || '';
+        if (!href || href.startsWith('#') || href.startsWith('mailto:')) return;
+        const isInternal = /^\/(page|module)\//.test(href);
+        const isExternal = /^https?:\/\//i.test(href);
+        if (!isInternal && !isExternal) return;
         event.preventDefault();
         event.stopPropagation();
-        setPreviewHref(anchor.getAttribute('href') || null);
+        setPreviewHref(href);
       }}
       onDragStart={(event) => {
         // Edge's "Super Drag Drop" opens a search tab when selected text is

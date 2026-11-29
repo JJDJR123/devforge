@@ -344,13 +344,19 @@ export const api = {
     request<{ ok: true }>(`/api/pages/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   saveContent: (id: string, blocks: BlockRecord[] | unknown[], searchText: string) =>
-    request<{ ok: true; updatedAt: string; todoTotal: number; todoDone: number }>(
+    request<{ ok: true; updatedAt: string; todoTotal: number; todoDone: number; locked: boolean }>(
       `/api/pages/${encodeURIComponent(id)}/content`,
       {
         method: 'PUT',
         body: { blocks, searchText },
       },
     ),
+
+  setPageLock: (id: string, locked: boolean) =>
+    request<{ page: PageMeta }>(`/api/pages/${encodeURIComponent(id)}/lock`, {
+      method: 'PATCH',
+      body: { locked },
+    }),
 
   createModule: (input: { title: string; icon: string; iconUrl?: string; accent: string; isPublic?: boolean; parentId?: string | null }) =>
     request<{ module: Module }>('/api/modules', { method: 'POST', body: input }),
