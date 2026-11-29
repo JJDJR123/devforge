@@ -249,7 +249,7 @@ export const api = {
   updateAccount: (input: { username: string; currentPassword: string }) =>
     request<{ user: User }>('/api/auth/account', { method: 'PATCH', body: input }),
 
-  updateSite: (input: SiteSettings) =>
+  updateSite: (input: Partial<SiteSettings>) =>
     request<{ site: SiteSettings }>('/api/settings/site', { method: 'PUT', body: input }),
 
   bootstrap: () => request<Bootstrap>('/api/bootstrap'),
@@ -317,6 +317,12 @@ export const api = {
     request<{ module: Module }>(`/api/modules/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: input,
+    }),
+
+  publishAllModules: (isPublic = true) =>
+    request<{ ok: true; count: number; isPublic: boolean }>('/api/modules/publish-all', {
+      method: 'POST',
+      body: { isPublic },
     }),
 
   deleteModule: (id: string) =>

@@ -4,6 +4,7 @@ import { Copy, KeyRound, Loader2, RefreshCw, Save, Search, ShieldCheck, Trash2, 
 import { api } from '../api';
 import type { AdminUser } from '../types';
 import { useApp } from '../state/AppContext';
+import { pageCopyOf } from '../pageCopy';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmDialog';
 import { copyText, getErrorMessage } from '../utils';
@@ -24,6 +25,8 @@ const TAB_LABEL: Record<Tab, string> = {
 
 export function AccountAdminView() {
   const { toast } = useToast();
+  const { data } = useApp();
+  const page = pageCopyOf(data?.site, 'accounts');
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') as Tab | null;
   const tab: Tab = rawTab && rawTab in TAB_LABEL ? rawTab : 'users';
@@ -33,8 +36,8 @@ export function AccountAdminView() {
       <header className="assets-head">
         <div>
           <span className="eyebrow">ADMIN / ACCOUNTS</span>
-          <h1>账号管理</h1>
-          <p>用户备注、注册审批、邀请码和成员信箱统一在这里处理。</p>
+          <h1>{page.title}</h1>
+          <p>{page.description}</p>
         </div>
       </header>
 

@@ -33,6 +33,7 @@ import {
   presetAccent,
 } from '../theme';
 import { cn, formatNumber, getErrorMessage } from '../utils';
+import { pageCopyOf } from '../pageCopy';
 import { resizeImageFile } from '../image';
 
 type Tab = 'appearance' | 'site' | 'account' | 'data' | 'about';
@@ -71,6 +72,7 @@ export function SettingsView() {
   }, []);
 
   if (!data) return null;
+  const page = pageCopyOf(data.site, 'settings');
 
   async function exportData() {
     if (exporting) return;
@@ -113,8 +115,8 @@ export function SettingsView() {
       <header className="settings-head">
         <div>
           <span className="eyebrow">SETTINGS / 控制台</span>
-          <h1>调整你的工作台</h1>
-          <p>外观、账户和数据都在这里管理。改动会立即生效。</p>
+          <h1>{page.title}</h1>
+          <p>{page.description}</p>
         </div>
         <div className="settings-head-actions">
           <button
@@ -369,6 +371,12 @@ function SitePanel() {
     publicTitle: '公开学习记录',
     publicDescription: '把想做的游戏，拆成今天能完成的一步。',
   });
+  const [visibility, setVisibility] = useState(data?.site.visibility || {
+    knowledge: true,
+    mailbox: true,
+    chat: false,
+    friends: false,
+  });
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -384,6 +392,12 @@ function SitePanel() {
       loginDescription: '管理员登录后可编辑内容；没有账号，也可以以游客身份浏览公开页面。',
       publicTitle: '公开学习记录',
       publicDescription: '把想做的游戏，拆成今天能完成的一步。',
+    });
+    setVisibility(data.site.visibility || {
+      knowledge: true,
+      mailbox: true,
+      chat: false,
+      friends: false,
     });
   }, [data?.site]);
 
@@ -412,7 +426,7 @@ function SitePanel() {
     setBusy(true);
     setError('');
     try {
-      await api.updateSite({ name: name.trim(), tagline: tagline.trim(), logoUrl, copy });
+      await api.updateSite({ name: name.trim(), tagline: tagline.trim(), logoUrl, copy, visibility });
       await refresh();
       toast('站点名称、图标和页面文案已更新。', 'success');
     } catch (saveError) {
@@ -532,6 +546,77 @@ function SitePanel() {
           {busy ? <Loader2 size={16} className="spin" /> : <Check size={16} />}
           {busy ? '保存中…' : '保存页面文案'}
         </button>
+      </section>
+
+      <section className="settings-block">
+        <div className="settings-block-head">
+          <div>
+            <span className="eyebrow">PUBLIC RANGE</span>
+            <h2>公开范围</h2>
+            <p>控制游客能看到哪些成员入口；聊天和好友默认关闭。笔记模块可在左侧模块菜单逐个公开。</p>
+          </div>
+        </div>
+        <div className="visibility-grid">
+          {([
+            ['knowledge', '成员知识库'],
+            ['mailbox', '站内信箱'],
+            ['chat', '成员聊天室'],
+            ['friends', '好友与私信'],
+          ] as const).map(([key, label]) => (
+            <label className="visibility-row" key={key}>
+              <input
+                type="checkbox"
+                checked={visibility[key]}
+                onChange={(event) => setVisibility((current) => ({ ...current, [key]: event.target.checked }))}
+              />
+              <span>{label}</span>
+              <em>{visibility[key] ? '公开入口' : '隐藏'}</em>
+            </label>
+          ))}
+        </div>
+        <div className="visibility-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const result = await api.publishAllModules(true);
+                await refresh();
+                toast(`已公开 ${result.count} 个模块。`, 'success');
+              } catch (publishError) {
+                toast(getErrorMessage(publishError), 'error');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            全部笔记公开
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const result = await api.publishAllModules(false);
+                await refresh();
+                toast(`已设为私密 ${result.count} 个模块。`, 'success');
+              } catch (publishError) {
+                toast(getErrorMessage(publishError), 'error');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            全部笔记私密
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => { void save(); }} disabled={busy}>
+            {busy ? <Loader2 size={15} className="spin" /> : <Check size={15} />} 保存公开范围
+          </button>
+        </div>
       </section>
     </div>
   );

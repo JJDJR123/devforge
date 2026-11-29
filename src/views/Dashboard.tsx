@@ -22,6 +22,7 @@ import { ModuleDialog } from '../components/ModuleDialog';
 import { ModuleIconContent } from '../components/ModuleIcon';
 import type { Module } from '../types';
 import { extractPlainText, firstImageUrl, formatNumber, formatRelativeTime, moduleTreeStats, todayLabel } from '../utils';
+import { pageCopyOf } from '../pageCopy';
 import '../styles/forge-dashboard.css';
 
 type PageDetail = { excerpt: string; cover: string | null };
@@ -48,6 +49,7 @@ export function Dashboard() {
   const [details, setDetails] = useState<Record<string, PageDetail>>({});
 
   const pages = data?.pages || [];
+  const page = pageCopyOf(data?.site, 'dashboard');
   const recent = (data?.recent || []).slice(0, 3);
   const modules = useMemo(
     () => [...(data?.modules || [])].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -145,8 +147,8 @@ export function Dashboard() {
       <header className="fd-head">
         <div>
           <span className="fd-eyebrow"><Sparkles size={12} /> WORKBENCH / 工作台 · {todayLabel()}</span>
-          <h1>继续建造。</h1>
-          <p>把想做的游戏，拆成今天能完成的一步。</p>
+          <h1>{page.title}</h1>
+          <p>{page.description}</p>
         </div>
         <div className="fd-head-actions">
           {newPageMenu}

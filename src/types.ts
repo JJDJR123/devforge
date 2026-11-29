@@ -208,11 +208,35 @@ export type SiteCopy = {
   publicDescription: string;
 };
 
+export type SiteVisibility = {
+  knowledge: boolean;
+  mailbox: boolean;
+  chat: boolean;
+  friends: boolean;
+};
+
+export type PageCopyKey =
+  | 'dashboard'
+  | 'knowledge'
+  | 'assets'
+  | 'portfolio'
+  | 'accounts'
+  | 'chat'
+  | 'friends'
+  | 'settings';
+
+export type PageCopy = {
+  title: string;
+  description: string;
+};
+
 export type SiteSettings = {
   name: string;
   tagline: string;
   logoUrl: string;
   copy: SiteCopy;
+  visibility: SiteVisibility;
+  pageCopy: Record<PageCopyKey, PageCopy>;
 };
 
 export type Module = {

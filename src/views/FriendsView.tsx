@@ -19,11 +19,13 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { ChatEmojiPicker } from '../components/ChatEmojiPicker';
 import { compressImageForUpload } from '../imageCompression';
 import { getErrorMessage, insertAtSelection } from '../utils';
+import { pageCopyOf } from '../pageCopy';
 
 const TEN_MB = 10 * 1024 * 1024;
 
 export function FriendsView({ member = false }: { member?: boolean }) {
-  const { user } = useApp();
+  const { user, data: appData } = useApp();
+  const page = pageCopyOf(appData?.site, 'friends');
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const [data, setData] = useState<FriendData>({ friends: [], incoming: [], outgoing: [], blocked: [] });
@@ -262,8 +264,8 @@ export function FriendsView({ member = false }: { member?: boolean }) {
       <header className="member-head">
         <div>
           <span className="eyebrow">{member ? 'MEMBER' : 'ADMIN'} / FRIENDS</span>
-          <h1>好友</h1>
-          <p>好友之间可以私聊、发图片和备注。私聊内容管理员可见；图片 7 天后自动清理，文字保留。</p>
+          <h1>{page.title}</h1>
+          <p>{page.description}</p>
         </div>
       </header>
 

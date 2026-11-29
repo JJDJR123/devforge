@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { kbApi } from '../api';
+import { useApp } from '../state/AppContext';
+import { pageCopyOf } from '../pageCopy';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmDialog';
 import type { KbDoc, KbKind, KbStats, KbStatus } from '../types';
@@ -76,6 +78,8 @@ function toDraft(doc: KbDoc): Draft {
 export function KnowledgeView() {
   const { toast } = useToast();
   const { confirm } = useConfirm();
+  const { data } = useApp();
+  const page = pageCopyOf(data?.site, 'knowledge');
   const [searchParams] = useSearchParams();
   const docParam = searchParams.get('doc') || '';
   const [tab, setTab] = useState<KbStatus | 'all'>('draft');
@@ -230,8 +234,8 @@ export function KnowledgeView() {
     <div className="kb">
       <header className="kb-head">
         <div>
-          <h1><BookOpen size={20} /> AI 知识库</h1>
-          <p>只有管理员可见。已发布的条目会被 AI 检索；待审的不会。</p>
+          <h1><BookOpen size={20} /> {page.title}</h1>
+          <p>{page.description}</p>
         </div>
         <div className="kb-head-actions">
           <button type="button" className="btn ghost" onClick={() => void showToken()}>

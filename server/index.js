@@ -145,6 +145,7 @@ import {
   searchPages,
   searchPublicPages,
   seedInitialContent,
+  setAllModulesPublic,
   setSetting,
   updateModule,
   updatePageContent,
@@ -1187,8 +1188,16 @@ app.put('/api/settings/site', { preHandler: requireAuth }, async (req, reply) =>
     return fail(reply, 400, 'INVALID_LOGO', '图标地址不正确。');
   }
   const copy = body.copy && typeof body.copy === 'object' ? body.copy : {};
-  const site = updateSiteSettings({ name, tagline, logoUrl, copy });
+  const visibility = body.visibility && typeof body.visibility === 'object' ? body.visibility : {};
+  const pageCopy = body.pageCopy && typeof body.pageCopy === 'object' ? body.pageCopy : {};
+  const site = updateSiteSettings({ name, tagline, logoUrl, copy, visibility, pageCopy });
   return { site };
+});
+
+app.post('/api/modules/publish-all', { preHandler: requireAuth }, async (req) => {
+  const isPublic = req.body?.isPublic !== false;
+  const count = setAllModulesPublic(isPublic);
+  return { ok: true, count, isPublic };
 });
 
 app.get('/api/search', { preHandler: requireAuth }, async (req) => {

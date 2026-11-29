@@ -448,6 +448,11 @@ function migrate() {
     db.exec('PRAGMA user_version = 20;');
   }
 
+  if (version < 21) {
+    db.prepare('UPDATE modules SET is_public = 1').run();
+    db.exec('PRAGMA user_version = 21;');
+  }
+
   const stamp = now();
   db.prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
     .run('theme', JSON.stringify(DEFAULT_THEME), stamp);
@@ -953,6 +958,11 @@ export function moduleSubtreeIds(id) {
     for (const child of children) stack.push(child.id);
   }
   return ids;
+}
+
+export function setAllModulesPublic(isPublic = true) {
+  db.prepare('UPDATE modules SET is_public = ?, updated_at = ?').run(isPublic ? 1 : 0, now());
+  return db.prepare('SELECT COUNT(*) AS n FROM modules').get().n;
 }
 
 export function deleteModule(id) {
@@ -1497,6 +1507,17 @@ export function getTheme() {
   return { ...DEFAULT_THEME, ...(stored && typeof stored === 'object' ? stored : {}) };
 }
 
+const DEFAULT_PAGE_COPY = {
+  dashboard: { title: '继续建造。', description: '把想做的游戏，拆成今天能完成的一步。' },
+  knowledge: { title: 'AI 知识库', description: '只有管理员可见。已发布的条目会被 AI 检索；待审的不会。' },
+  assets: { title: '素材库', description: '区分笔记图片、模块自定义图标、站点 Logo 和未被引用的上传文件。' },
+  portfolio: { title: '作品集', description: '只有你在这里管理文件。前台 /works 是不进导航的分享页，拿到链接的人可以直接下载。' },
+  accounts: { title: '账号管理', description: '用户备注、注册审批、邀请码和成员信箱统一在这里处理。' },
+  chat: { title: '聊天室', description: '成员聊天室，管理员也可以参与。' },
+  friends: { title: '好友', description: '添加学习搭子，发私信和图片。' },
+  settings: { title: '调整你的工作台', description: '外观、账号和数据都在这里管理。改动会立即生效。' },
+};
+
 const DEFAULT_SITE = {
   name: '大千',
   tagline: '独立游戏开发学习舱',
@@ -1508,11 +1529,25 @@ const DEFAULT_SITE = {
     publicTitle: '公开学习记录',
     publicDescription: '把想做的游戏，拆成今天能完成的一步。',
   },
+  visibility: {
+    knowledge: true,
+    mailbox: true,
+    chat: false,
+    friends: false,
+  },
+  pageCopy: DEFAULT_PAGE_COPY,
 };
 
 export function getSiteSettings() {
   const stored = getSetting('site', {});
   const site = stored && typeof stored === 'object' ? stored : {};
+  const pageCopy = {};
+  for (const key of Object.keys(DEFAULT_PAGE_COPY)) {
+    pageCopy[key] = {
+      ...DEFAULT_PAGE_COPY[key],
+      ...(site.pageCopy?.[key] && typeof site.pageCopy[key] === 'object' ? site.pageCopy[key] : {}),
+    };
+  }
   return {
     ...DEFAULT_SITE,
     ...site,
@@ -1520,12 +1555,28 @@ export function getSiteSettings() {
       ...DEFAULT_SITE.copy,
       ...(site.copy && typeof site.copy === 'object' ? site.copy : {}),
     },
+    visibility: {
+      ...DEFAULT_SITE.visibility,
+      ...(site.visibility && typeof site.visibility === 'object' ? site.visibility : {}),
+    },
+    pageCopy,
   };
 }
 
 export function updateSiteSettings(patch) {
   const current = getSiteSettings();
   const copy = patch.copy && typeof patch.copy === 'object' ? patch.copy : {};
+  const visibility = patch.visibility && typeof patch.visibility === 'object' ? patch.visibility : {};
+  const pageCopy = {};
+  for (const key of Object.keys(DEFAULT_PAGE_COPY)) {
+    const next = patch.pageCopy?.[key] && typeof patch.pageCopy[key] === 'object' ? patch.pageCopy[key] : {};
+    pageCopy[key] = {
+      title: typeof next.title === 'string' ? next.title.trim().slice(0, 60) : current.pageCopy[key].title,
+      description: typeof next.description === 'string' ? next.description.trim().slice(0, 240) : current.pageCopy[key].description,
+    };
+    if (!pageCopy[key].title) pageCopy[key].title = DEFAULT_PAGE_COPY[key].title;
+    if (!pageCopy[key].description) pageCopy[key].description = DEFAULT_PAGE_COPY[key].description;
+  }
   const next = {
     name: typeof patch.name === 'string' ? patch.name.trim().slice(0, 40) : current.name,
     tagline: typeof patch.tagline === 'string' ? patch.tagline.trim().slice(0, 100) : current.tagline,
@@ -1537,6 +1588,13 @@ export function updateSiteSettings(patch) {
       publicTitle: typeof copy.publicTitle === 'string' ? copy.publicTitle.trim().slice(0, 60) : current.copy.publicTitle,
       publicDescription: typeof copy.publicDescription === 'string' ? copy.publicDescription.trim().slice(0, 240) : current.copy.publicDescription,
     },
+    visibility: {
+      knowledge: typeof visibility.knowledge === 'boolean' ? visibility.knowledge : current.visibility.knowledge,
+      mailbox: typeof visibility.mailbox === 'boolean' ? visibility.mailbox : current.visibility.mailbox,
+      chat: typeof visibility.chat === 'boolean' ? visibility.chat : current.visibility.chat,
+      friends: typeof visibility.friends === 'boolean' ? visibility.friends : current.visibility.friends,
+    },
+    pageCopy,
   };
   if (!next.name) next.name = DEFAULT_SITE.name;
   for (const key of Object.keys(DEFAULT_SITE.copy)) {

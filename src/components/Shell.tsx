@@ -18,6 +18,7 @@ import { SearchDialog } from './SearchDialog';
 import { UpdateModal } from './UpdateModal';
 import { Avatar } from './Avatar';
 import { AIAssistant } from './AIAssistant';
+import { PageCopyEditor } from './PageCopyEditor';
 import { useApp } from '../state/AppContext';
 import { hasUnseenUpdates, markUpdatesSeen } from '../updates';
 import { cn, isApplePlatform } from '../utils';
@@ -209,6 +210,7 @@ export function Shell() {
 
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
       <UpdateModal open={updatesOpen} role="admin" onClose={() => setUpdatesOpen(false)} />
+      <PageCopyEditor />
       <AIAssistant />
     </div>
   );

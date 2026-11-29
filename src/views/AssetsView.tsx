@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Copy, FileText, ImageOff, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { api } from '../api';
+import { useApp } from '../state/AppContext';
+import { pageCopyOf } from '../pageCopy';
 import type { AssetCategory, AssetItem, AssetsResponse } from '../types';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmDialog';
@@ -48,6 +50,8 @@ function AssetPreview({ asset }: { asset: AssetItem }) {
 export function AssetsView() {
   const { toast } = useToast();
   const { confirm } = useConfirm();
+  const { data: appData } = useApp();
+  const page = pageCopyOf(appData?.site, 'assets');
   const [data, setData] = useState<AssetsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -135,8 +139,8 @@ export function AssetsView() {
       <header className="assets-head">
         <div>
           <span className="eyebrow">ADMIN / ASSETS</span>
-          <h1>素材库</h1>
-          <p>区分笔记图片、模块自定义图标、站点 Logo 和未被引用的上传文件。</p>
+          <h1>{page.title}</h1>
+          <p>{page.description}</p>
         </div>
         <button type="button" className="btn btn-ghost" onClick={() => { void load(); }} disabled={loading}>
           {loading ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />} 刷新

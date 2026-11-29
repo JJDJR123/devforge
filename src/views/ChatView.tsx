@@ -6,9 +6,11 @@ import { useApp } from '../state/AppContext';
 import { useToast } from '../components/Toast';
 import { ChatEmojiPicker } from '../components/ChatEmojiPicker';
 import { getErrorMessage, insertAtSelection } from '../utils';
+import { pageCopyOf } from '../pageCopy';
 
 export function ChatView({ member = false }: { member?: boolean }) {
-  const { user } = useApp();
+  const { user, data } = useApp();
+  const page = pageCopyOf(data?.site, 'chat');
   const { toast } = useToast();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -72,8 +74,8 @@ export function ChatView({ member = false }: { member?: boolean }) {
       <header className="member-head">
         <div>
           <span className="eyebrow">{member ? 'MEMBER' : 'ADMIN'} / CHAT</span>
-          <h1>聊天室</h1>
-          <p>{member ? '已审批成员和站长都可以在这里交流。' : '成员聊天室，管理员也可以参与。'}</p>
+          <h1>{page.title}</h1>
+          <p>{page.description}</p>
         </div>
       </header>
 

@@ -12,6 +12,8 @@ import {
   Upload,
 } from 'lucide-react';
 import { api } from '../api';
+import { useApp } from '../state/AppContext';
+import { pageCopyOf } from '../pageCopy';
 import type { PortfolioItem } from '../types';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmDialog';
@@ -49,6 +51,8 @@ function PortfolioThumb({ item }: { item: PortfolioItem }) {
 export function PortfolioView() {
   const { toast } = useToast();
   const { confirm } = useConfirm();
+  const { data: appData } = useApp();
+  const page = pageCopyOf(appData?.site, 'portfolio');
   const [items, setItems] = useState<PortfolioItem[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
@@ -193,8 +197,8 @@ export function PortfolioView() {
       <header className="portfolio-head">
         <div>
           <span className="eyebrow">ADMIN / WORKS</span>
-          <h1>作品集</h1>
-          <p>只有你在这里管理文件。前台 `/works` 是不进导航的分享页，拿到链接的人可以直接下载。</p>
+          <h1>{page.title}</h1>
+          <p>{page.description}</p>
         </div>
         <div className="portfolio-head-actions">
           <button type="button" className="btn btn-ghost" onClick={() => window.open('/works', '_blank', 'noopener')}>

@@ -4115,3 +4115,11 @@ html[data-preset="paper"] .auth-guest-entry {
 }
 html[data-preset="paper"] .auth-hint code { background: var(--surface-3); color: var(--text-soft); }
 html[data-preset="paper"] .auth-legal { color: var(--faint); }
+
+.visibility-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 760px; margin-bottom: 12px; }
+.visibility-row { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid var(--line); background: var(--surface); font-size: 11px; }
+.visibility-row input { accent-color: var(--accent); }
+.visibility-row span { flex: 1; }
+.visibility-row em { color: var(--faint); font-size: 8px; font-style: normal; }
+.visibility-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+@media (max-width: 700px) { .visibility-grid { grid-template-columns: 1fr; } }
