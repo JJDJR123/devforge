@@ -373,6 +373,11 @@ export const api = {
       body: { isPublic },
     }),
 
+  unlockModulePages: (id: string) =>
+    request<{ ok: true; count: number }>(`/api/modules/${encodeURIComponent(id)}/unlock-pages`, {
+      method: 'POST',
+    }),
+
   deleteModule: (id: string) =>
     request<{ ok: true; deletedPages: number; deletedModules?: number }>(`/api/modules/${encodeURIComponent(id)}`, {
       method: 'DELETE',

@@ -148,6 +148,7 @@ import {
   lockedPagesInModule,
   lockedPagesInPageTree,
   setPageLocked,
+  unlockPagesInModule,
   moduleSubtreeIds,
   reorderModules,
   reorderPages,
@@ -1163,6 +1164,12 @@ app.delete('/api/modules/:id', { preHandler: requireAuth }, async (req, reply) =
   const count = db.prepare(`SELECT COUNT(*) AS n FROM pages WHERE module_id IN (${placeholders})`).get(...ids).n;
   deleteModule(req.params.id);
   return { ok: true, deletedPages: count, deletedModules: ids.length };
+});
+
+app.post('/api/modules/:id/unlock-pages', { preHandler: requireAuth }, async (req, reply) => {
+  if (!getModule(req.params.id)) return fail(reply, 404, 'NOT_FOUND', '模块不存在。');
+  const count = unlockPagesInModule(req.params.id);
+  return { ok: true, count };
 });
 
 app.post('/api/modules/reorder', { preHandler: requireAuth }, async (req, reply) => {

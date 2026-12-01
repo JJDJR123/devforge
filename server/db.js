@@ -1281,6 +1281,16 @@ export function lockedPagesInModule(moduleId) {
   `).all(moduleId);
 }
 
+export function unlockPagesInModule(moduleId) {
+  const ids = moduleSubtreeIds(moduleId);
+  if (!ids.length) return 0;
+  const placeholders = ids.map(() => '?').join(', ');
+  return db.prepare(`
+    UPDATE pages SET locked = 0
+    WHERE module_id IN (${placeholders}) AND locked = 1
+  `).run(...ids).changes;
+}
+
 export function deletePage(id) {
   const changed = db.prepare('DELETE FROM pages WHERE id = ?').run(id).changes > 0;
   if (changed) rebuildAllPageLinks();

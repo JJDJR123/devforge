@@ -11,6 +11,7 @@ import {
   FolderPlus,
   Globe2,
   Lock,
+  LockOpen,
   GripVertical,
   LogOut,
   MoreHorizontal,
@@ -298,11 +299,51 @@ export function Sidebar({
     }
   }
 
+  async function unlockChildPages(module: Module, count: number) {
+    if (!count) return;
+    const ok = await confirm({
+      title: `解锁「${module.title}」的子页面？`,
+      message: `会解锁这个模块及所有子模块下的 ${count} 个已锁定页面，之后可以清理整个大模块。`,
+      confirmText: '一键解锁',
+    });
+    if (!ok) return;
+    try {
+      const result = await api.unlockModulePages(module.id);
+      await refresh();
+      toast(`已解锁 ${result.count} 个页面。`, 'success');
+    } catch (error) {
+      toast(getErrorMessage(error), 'error');
+    }
+  }
+
+  function moduleDescendantIds(moduleId: string): Set<string> {
+    const ids = new Set<string>([moduleId]);
+    const modules = data?.modules || [];
+    const queue = [moduleId];
+    while (queue.length) {
+      const current = queue.shift()!;
+      for (const child of modules) {
+        if (child.parentId === current && !ids.has(child.id)) {
+          ids.add(child.id);
+          queue.push(child.id);
+        }
+      }
+    }
+    return ids;
+  }
+
+  function lockedChildPageCount(moduleId: string): number {
+    const ids = moduleDescendantIds(moduleId);
+    return (data?.pages || []).filter((page) => ids.has(page.moduleId) && page.locked).length;
+  }
+
   function moduleMenu(module: Module, siblings: Module[]): MenuItem[] {
     const index = siblings.findIndex((item) => item.id === module.id);
+    const lockedCount = lockedChildPageCount(module.id);
     return [
       { label: '新建子模块', icon: FolderPlus, onSelect: () => setModuleDialog({ open: true, module: null, parentId: module.id, parentTitle: module.title }) },
       { label: '导入 Markdown 文件夹', icon: FolderInput, onSelect: () => setImportTarget(module) },
+      { label: lockedCount ? `一键解锁子页面（${lockedCount}）` : '没有锁定的子页面', icon: LockOpen, disabled: lockedCount === 0, onSelect: () => { void unlockChildPages(module, lockedCount); } },
       { label: '新建页面', icon: FilePlus2, onSelect: () => { void addPage(module.id); } },
       { label: '编辑模块', icon: Pencil, onSelect: () => setModuleDialog({ open: true, module }) },
       {
