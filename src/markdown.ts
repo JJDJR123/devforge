@@ -35,7 +35,9 @@ function text(value: string, styles: Record<string, unknown> = TEXT_STYLES): Inl
 
 export function parseInlineMarkdown(value: string): Inline[] {
   const out: Inline[] = [];
-  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|`[^`]+`|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g;
+  // Underscore emphasis is only valid at word boundaries. This keeps
+  // identifiers such as collision_layer and _physics_process intact.
+  const pattern = /(\*\*[^*]+\*\*|(?<![\w])__[^_\n]+__(?![\w])|(?<![\w])_[^_\n]+_(?![\w])|\*[^*\n]+\*|`[^`]+`|~~[^~\n]+~~|\[[^\]]+\]\([^)]+\))/g;
   let last = 0;
   let match: RegExpExecArray | null;
   const pushText = (raw: string) => {
@@ -73,7 +75,7 @@ function plainInline(value: string): string {
   return value
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[*_~`]/g, '')
+    .replace(/[*~`]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -183,7 +185,7 @@ export function markdownToBlocks(markdown: string, fallbackTitle = '导入的笔
       }
       if (index < lines.length) index += 1;
       listStack = [];
-      blocks.push(block('codeBlock', { language }, parseInlineMarkdown(code.join('\n'))));
+      blocks.push(block('codeBlock', { language }, [text(code.join('\n'))]));
       continue;
     }
 
