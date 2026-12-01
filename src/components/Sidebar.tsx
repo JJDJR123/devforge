@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Cloud,
   FilePlus2,
+  FolderInput,
   FolderPlus,
   Globe2,
   Lock,
@@ -29,6 +30,7 @@ import { ModuleIconContent } from './ModuleIcon';
 import { Avatar } from './Avatar';
 import { DropdownMenu, type MenuItem } from './DropdownMenu';
 import { ModuleDialog } from './ModuleDialog';
+import { FolderImportDialog } from './FolderImportDialog';
 import type { Module, PageMeta } from '../types';
 import { cn, getErrorMessage, isApplePlatform } from '../utils';
 
@@ -67,6 +69,7 @@ export function Sidebar({
     open: false,
     module: null,
   });
+  const [importTarget, setImportTarget] = useState<Module | null>(null);
   const [draggedModuleId, setDraggedModuleId] = useState('');
   const [dragOverModuleId, setDragOverModuleId] = useState('');
   const draggedModuleRef = useRef('');
@@ -299,6 +302,7 @@ export function Sidebar({
     const index = siblings.findIndex((item) => item.id === module.id);
     return [
       { label: '新建子模块', icon: FolderPlus, onSelect: () => setModuleDialog({ open: true, module: null, parentId: module.id, parentTitle: module.title }) },
+      { label: '导入 Markdown 文件夹', icon: FolderInput, onSelect: () => setImportTarget(module) },
       { label: '新建页面', icon: FilePlus2, onSelect: () => { void addPage(module.id); } },
       { label: '编辑模块', icon: Pencil, onSelect: () => setModuleDialog({ open: true, module }) },
       {
@@ -425,6 +429,9 @@ export function Sidebar({
         onClose={() => setModuleDialog({ open: false, module: null })}
         onSaved={(saved) => { go(`/module/${saved.id}`); }}
       />
+      {importTarget ? (
+        <FolderImportDialog target={importTarget} onClose={() => setImportTarget(null)} />
+      ) : null}
     </>
   );
 }

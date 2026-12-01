@@ -1,0 +1,54 @@
+.folder-import-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  border: 0;
+  background: rgba(26, 20, 13, 0.30);
+  backdrop-filter: blur(2px);
+}
+.folder-import-dialog {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 91;
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid var(--text);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 30px 80px rgba(20, 14, 8, .26);
+}
+.folder-import-head { display: flex; justify-content: space-between; gap: 14px; padding: 20px 20px 14px; border-bottom: 1px solid var(--line); }
+.folder-import-head h2 { margin-top: 7px; font-family: var(--font-display); font-size: 24px; }
+.folder-import-head p { margin-top: 6px; color: var(--muted); font-size: 10px; line-height: 1.65; }
+.folder-import-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.folder-import-check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 9px; cursor: pointer; }
+.folder-import-check input { accent-color: var(--accent); }
+.folder-import-skip { color: var(--faint); font-size: 8px; }
+.folder-import-error,
+.folder-import-warning { display: flex; align-items: flex-start; gap: 6px; margin: 10px 20px 0; padding: 8px 9px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); color: var(--accent); font-size: 9px; line-height: 1.55; }
+.folder-import-warning { color: #8a6b2e; border-color: #d8c18c; background: #fbf3df; }
+.folder-import-empty { display: grid; place-items: center; gap: 7px; padding: 70px 20px; color: var(--faint); text-align: center; }
+.folder-import-empty strong { color: var(--text-soft); font-size: 13px; }
+.folder-import-empty span { max-width: 360px; font-size: 9px; line-height: 1.6; }
+.folder-import-stats { display: flex; flex-wrap: wrap; gap: 5px 18px; padding: 12px 20px 6px; color: var(--muted); font-size: 9px; }
+.folder-import-stats strong { color: var(--text); font-weight: 600; }
+.folder-import-tree { flex: 1; min-height: 0; overflow: auto; margin: 8px 20px 0; border-top: 1px solid var(--line); }
+.folder-import-row { display: flex; align-items: center; gap: 7px; min-height: 36px; padding-right: 4px; border-bottom: 1px solid var(--line); font-size: 10px; }
+.folder-import-icon { flex: 0 0 auto; display: grid; place-items: center; width: 20px; color: var(--accent); }
+.folder-import-name { min-width: 0; flex: 1; display: flex; align-items: center; gap: 6px; overflow: hidden; color: var(--text-soft); white-space: nowrap; text-overflow: ellipsis; }
+.folder-import-name em { color: var(--faint); font-size: 7.5px; font-style: normal; }
+.folder-import-name i { padding: 1px 3px; border: 1px solid #d8c18c; color: #8a6b2e; font-size: 6.5px; font-style: normal; }
+.folder-import-row select { flex: 0 0 auto; height: 25px; padding: 0 5px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-soft); font: inherit; font-size: 8px; }
+.folder-import-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); }
+.folder-import-foot > span { color: var(--faint); font-size: 8px; }
+.folder-import-foot > div { display: flex; gap: 6px; flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .folder-import-dialog { top: 8px; right: 8px; bottom: 8px; width: calc(100vw - 16px); }
+  .folder-import-head, .folder-import-toolbar, .folder-import-foot { padding-left: 14px; padding-right: 14px; }
+  .folder-import-tree { margin-left: 14px; margin-right: 14px; }
+  .folder-import-foot > span { display: none; }
+}
