@@ -24,13 +24,19 @@ const INTRO_MS = 2600;
 export function AuthScreen({
   mode,
   allowGuest = false,
+  autoGuest = false,
+  skipIntro = false,
   onGuest,
   onLoginSuccess,
+  onIntroComplete,
 }: {
   mode: Mode;
   allowGuest?: boolean;
+  autoGuest?: boolean;
+  skipIntro?: boolean;
   onGuest?: () => void;
   onLoginSuccess?: () => void;
+  onIntroComplete?: () => void;
 }) {
   const { setup, login, icp } = useApp();
   const [token, setToken] = useState('');
@@ -43,6 +49,8 @@ export function AuthScreen({
   const [showResetHint, setShowResetHint] = useState(false);
   const [pub, setPub] = useState<PublicBootstrap | null>(null);
   const userRef = useRef<HTMLInputElement | null>(null);
+  const guestRef = useRef(onGuest);
+  guestRef.current = onGuest;
   const isSetup = mode === 'setup';
 
   useEffect(() => {
@@ -56,18 +64,35 @@ export function AuthScreen({
 
   // 开场动画播完自动上拉
   useEffect(() => {
-    if (isSetup) return;
+    if (isSetup || autoGuest || skipIntro) return;
     const timer = window.setTimeout(() => {
       document.getElementById('gate')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, INTRO_MS);
     return () => window.clearTimeout(timer);
-  }, [isSetup]);
+  }, [isSetup, autoGuest, skipIntro]);
 
   useEffect(() => {
-    if (isSetup) return;
-    const timer = window.setTimeout(() => userRef.current?.focus({ preventScroll: true }), INTRO_MS + 700);
+    if (!autoGuest || isSetup) return;
+    const timer = window.setTimeout(() => {
+      guestRef.current?.();
+    }, skipIntro ? 0 : INTRO_MS);
     return () => window.clearTimeout(timer);
-  }, [isSetup]);
+  }, [autoGuest, isSetup, skipIntro]);
+
+  useEffect(() => {
+    if (isSetup || autoGuest || skipIntro) return;
+    const timer = window.setTimeout(() => onIntroComplete?.(), INTRO_MS);
+    return () => window.clearTimeout(timer);
+  }, [isSetup, autoGuest, skipIntro, onIntroComplete]);
+
+  useEffect(() => {
+    if (isSetup || autoGuest) return;
+    const timer = window.setTimeout(
+      () => userRef.current?.focus({ preventScroll: true }),
+      skipIntro ? 0 : INTRO_MS + 700,
+    );
+    return () => window.clearTimeout(timer);
+  }, [isSetup, autoGuest, skipIntro]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -126,7 +151,7 @@ export function AuthScreen({
   const copy = pub?.site?.copy;
 
   return (
-    <div className={isSetup ? 'site is-setup' : 'site'}>
+    <div className={`site${isSetup ? ' is-setup' : ''}${skipIntro ? ' is-skip-intro' : ''}`}>
       {!isSetup ? (
         <section className="intro" aria-label="开场动画">
           <div className="intro-stage">
@@ -147,7 +172,10 @@ export function AuthScreen({
             <button
               type="button"
               className="intro-skip"
-              onClick={() => document.getElementById('gate')?.scrollIntoView({ behavior: 'smooth' })}
+              onClick={() => {
+                if (autoGuest) guestRef.current?.();
+                else document.getElementById('gate')?.scrollIntoView({ behavior: 'smooth' });
+              }}
             >
               跳过 <ArrowDown size={13} />
             </button>

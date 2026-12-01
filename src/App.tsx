@@ -10,6 +10,7 @@ import { PublicApp } from './public/PublicApp';
 import { WorksPage } from './public/WorksPage';
 
 const ENTRY_KEY = 'devforge.entry';
+const INTRO_KEY = 'devforge.intro.seen';
 type EntryMode = 'admin' | 'guest' | null;
 
 function readEntryMode(): EntryMode {
@@ -18,11 +19,17 @@ function readEntryMode(): EntryMode {
   return value === 'admin' || value === 'guest' ? value : null;
 }
 
+function readIntroSeen(): boolean {
+  if (typeof sessionStorage === 'undefined') return false;
+  return sessionStorage.getItem(INTRO_KEY) === '1';
+}
+
 export function App() {
   const { phase, data, user } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [entryMode, setEntryMode] = useState<EntryMode>(readEntryMode);
+  const [introSeen, setIntroSeen] = useState(readIntroSeen);
   const isAdminEntry = location.pathname.replace(/\/+$/, '') === '/admin';
   const isApplyEntry = location.pathname.replace(/\/+$/, '') === '/apply';
   const isWorksEntry = location.pathname.replace(/\/+$/, '') === '/works';
@@ -39,6 +46,22 @@ export function App() {
     sessionStorage.removeItem(ENTRY_KEY);
     setEntryMode(null);
     navigate('/admin', { replace: true });
+  }
+
+  function enterPublic() {
+    sessionStorage.setItem(INTRO_KEY, '1');
+    setIntroSeen(true);
+    rememberEntry('guest');
+  }
+
+  function markIntroSeen() {
+    sessionStorage.setItem(INTRO_KEY, '1');
+    setIntroSeen(true);
+  }
+
+  function enterPublicFromLogin() {
+    enterPublic();
+    navigate('/', { replace: true });
   }
 
   useEffect(() => {
@@ -63,7 +86,7 @@ export function App() {
   }
   if (phase === 'login') {
     const enterGuest = () => {
-      rememberEntry('guest');
+      enterPublic();
       navigate('/', { replace: true });
     };
     if (isAdminEntry) {
@@ -71,17 +94,21 @@ export function App() {
         <AuthScreen
           mode="login"
           allowGuest
+          skipIntro={introSeen}
           onGuest={enterGuest}
           onLoginSuccess={() => rememberEntry('admin')}
+          onIntroComplete={markIntroSeen}
         />
       );
     }
     if (entryMode === 'guest') return <PublicApp onExitGuest={exitGuest} />;
+    if (introSeen) return <PublicApp onExitGuest={exitGuest} />;
     return (
       <AuthScreen
         mode="login"
         allowGuest
-        onGuest={enterGuest}
+        autoGuest
+        onGuest={enterPublic}
         onLoginSuccess={() => rememberEntry('admin')}
       />
     );
@@ -92,12 +119,26 @@ export function App() {
     if (isAdminEntry) return <Shell />;
     if (entryMode === 'guest') return <PublicApp onExitGuest={exitGuest} />;
     if (entryMode === 'admin') return <Shell />;
+    if (!user) {
+      if (introSeen) return <PublicApp onExitGuest={exitGuest} />;
+      return (
+        <AuthScreen
+          mode="login"
+          allowGuest
+          autoGuest
+          onGuest={enterPublic}
+          onLoginSuccess={() => rememberEntry('admin')}
+        />
+      );
+    }
     return (
       <AuthScreen
         mode="login"
         allowGuest
-        onGuest={() => rememberEntry('guest')}
+        skipIntro={introSeen}
+        onGuest={enterPublicFromLogin}
         onLoginSuccess={() => rememberEntry('admin')}
+        onIntroComplete={markIntroSeen}
       />
     );
   }

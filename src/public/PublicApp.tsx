@@ -11,12 +11,14 @@ import {
   Images,
   Inbox,
   Lock,
+  LogIn,
   LogOut,
   Menu,
   Megaphone,
   MessageCircle,
   RefreshCw,
   Search,
+  UserPlus,
   UserRound,
   X,
 } from 'lucide-react';
@@ -267,9 +269,12 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
                 <span className="public-topbar-badge"><Eye size={12} /> 游客 · 只读</span>
                 {onExitGuest ? (
                   <button type="button" className="public-member-link" onClick={onExitGuest}>
-                    <LogOut size={13} /> 退出游客
+                    <LogIn size={13} /> 登录
                   </button>
                 ) : null}
+                <button type="button" className="public-member-link" onClick={() => navigate('/apply')}>
+                  <UserPlus size={13} /> 注册
+                </button>
               </div>
             )}
           </div>
