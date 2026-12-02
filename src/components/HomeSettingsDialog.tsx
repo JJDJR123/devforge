@@ -169,6 +169,11 @@ export function HomeSettingsDialog({ onClose }: { onClose: () => void }) {
                 })}
               </div>
             ) : null}
+            <label className="home-settings-speed">移动速度
+              <input type="range" min="8" max="120" step="1" value={draft.moduleSpeed || 42} onChange={(event) => setDraft((current) => ({ ...current, moduleSpeed: Number(event.target.value) }))} />
+              <span>{draft.moduleSpeed || 42} 秒 / 轮</span>
+            </label>
+            <small className="home-settings-hint">数值越大越慢；少于 5 个模块时不会移动。</small>
           </section>
 
           <section className="home-settings-block">

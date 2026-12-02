@@ -1659,6 +1659,7 @@ const DEFAULT_SITE = {
     moduleCopy: {},
     backgroundUrl: '',
     backgroundCrop: { x: 50, y: 50, zoom: 1 },
+    moduleSpeed: 42,
   },
 };
 
@@ -1766,6 +1767,7 @@ export function updateSiteSettings(patch) {
         y: Number.isFinite(Number(homeInput.backgroundCrop?.y)) ? Math.max(0, Math.min(100, Number(homeInput.backgroundCrop.y))) : current.home.backgroundCrop.y,
         zoom: Number.isFinite(Number(homeInput.backgroundCrop?.zoom)) ? Math.max(1, Math.min(3, Number(homeInput.backgroundCrop.zoom))) : current.home.backgroundCrop.zoom,
       },
+      moduleSpeed: Number.isFinite(Number(homeInput.moduleSpeed)) ? Math.max(8, Math.min(180, Number(homeInput.moduleSpeed))) : current.home.moduleSpeed,
     },
   };
   if (!next.name) next.name = DEFAULT_SITE.name;

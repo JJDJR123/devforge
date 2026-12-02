@@ -50,7 +50,7 @@ export function FeaturedModulesRail({ modules, pages, home }: Props) {
         <span>{ordered.length >= 5 ? '缓慢移动 · 悬停暂停' : '模块不足 5 个 · 保持静止'}</span>
       </div>
       <div className={`home-modules-viewport${ordered.length >= 5 ? ' is-moving' : ''}`}>
-        <div className="home-modules-track">{cards}</div>
+        <div className="home-modules-track" style={ordered.length >= 5 ? { animationDuration: `${home.moduleSpeed || 42}s` } : undefined}>{cards}</div>
       </div>
     </section>
   );
