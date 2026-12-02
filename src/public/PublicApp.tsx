@@ -34,6 +34,7 @@ import { SearchDialog } from '../components/SearchDialog';
 import { MemberHome } from './MemberHome';
 import { GuestPreview } from './GuestPreview';
 import { PlanningWorkspace } from '../views/PlanningWorkspace';
+import { NumericWorkbench } from '../views/NumericWorkbench';
 import { PublicModule } from './PublicModule';
 import { PublicPage } from './PublicPage';
 import { MemberKbView } from '../views/MemberKbView';
@@ -315,6 +316,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
               element={<MemberHome data={data} onOpenSearch={() => setSearchOpen(true)} guest={!member} />}
             />
             <Route path="/planning" element={<PlanningWorkspace guest={!member} />} />
+            <Route path="/planning/numeric" element={<NumericWorkbench guest={!member} />} />
             <Route path="/module/:moduleId" element={<PublicModule data={data} />} />
             <Route path="/page/:pageId" element={<PublicPage data={data} />} />
             {member ? <Route path="/kb" element={<MemberKbView />} /> : null}

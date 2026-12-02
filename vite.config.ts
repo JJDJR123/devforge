@@ -73,5 +73,13 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     chunkSizeWarningLimit: 2200,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'spreadsheet-xlsx': ['xlsx'],
+          'spreadsheet-formula': ['hyperformula'],
+        },
+      },
+    },
   },
 });

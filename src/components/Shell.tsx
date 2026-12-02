@@ -36,6 +36,7 @@ import { AccountAdminView } from '../views/AccountAdminView';
 import { ChatView } from '../views/ChatView';
 import { FriendsView } from '../views/FriendsView';
 import { PlanningWorkspace } from '../views/PlanningWorkspace';
+import { NumericWorkbench } from '../views/NumericWorkbench';
 
 export function Shell() {
   const { data } = useApp();
@@ -203,6 +204,7 @@ export function Shell() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/planning" element={<PlanningWorkspace guest={false} />} />
+            <Route path="/planning/numeric" element={<NumericWorkbench guest={false} />} />
             <Route path="/module/:moduleId" element={<ModuleView />} />
             <Route path="/page/:pageId" element={<PageView />} />
             <Route path="/kb" element={<KnowledgeView />} />

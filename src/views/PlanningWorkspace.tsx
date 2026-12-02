@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight,
   BookOpenCheck,
@@ -51,6 +52,7 @@ const tools = [
 ];
 
 export function PlanningWorkspace({ guest }: { guest: boolean }) {
+  const navigate = useNavigate();
   return (
     <section className="planning-workspace">
       <header className="planning-hero">
@@ -86,9 +88,15 @@ export function PlanningWorkspace({ guest }: { guest: boolean }) {
               <p>{tool.description}</p>
               <div className="planning-card-foot">
                 <span><FlaskConical size={12} /> 基准 / 场景 / 对比</span>
-                <span className="planning-card-state">
-                  {tool.id === 'numeric' ? '首版骨架' : '即将接入'} <ArrowUpRight size={13} />
-                </span>
+                {tool.id === 'numeric' ? (
+                  <button type="button" className="planning-card-open" onClick={() => navigate('/planning/numeric')}>
+                    打开 <ArrowUpRight size={13} />
+                  </button>
+                ) : (
+                  <span className="planning-card-state">
+                    即将接入 <ArrowUpRight size={13} />
+                  </span>
+                )}
               </div>
             </article>
           );
