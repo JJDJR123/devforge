@@ -22,8 +22,8 @@ const tools = [
     title: '数值策划',
     icon: Calculator,
     eyebrow: 'NUMERIC',
-    description: '数值表、公式、成长曲线与产销模型。上传基准表，在本地场景里调参和对比。',
-    status: '工作台骨架',
+    description: '上传 xlsx，在本地场景里改参数、看公式重算和趋势。原始工作簿保持只读。',
+    status: '本地实验台',
   },
   {
     id: 'system',
@@ -69,8 +69,8 @@ export function PlanningWorkspace({ guest }: { guest: boolean }) {
             {guest ? <LockKeyhole size={13} /> : <BookOpenCheck size={13} />}
             {guest ? '游客可浏览' : '已登录 · 可使用'}
           </span>
-          <strong>{guest ? '先看看工作台怎么组织' : '工作台首版骨架已就位'}</strong>
-          <span>{guest ? '登录后可使用完整工作台。' : '数值 Excel 实验台将在下一阶段接入。'}</span>
+          <strong>{guest ? '先看看工作台怎么组织' : '本地数值实验台已就位'}</strong>
+          <span>{guest ? '游客可以预览；登录后本地草稿会自动保存。' : '数值表可直接上传，修改只进入本地草稿。'}</span>
         </div>
       </header>
 
