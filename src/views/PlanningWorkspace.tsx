@@ -7,6 +7,7 @@ import {
   FileText,
   FlaskConical,
   LockKeyhole,
+  Map,
   Swords,
   Workflow,
 } from 'lucide-react';
@@ -39,6 +40,14 @@ const tools = [
     description: '战斗公式、单位属性、TTK 与模拟。把“手感”拆成可以验证的参数。',
     status: '即将接入',
   },
+  {
+    id: 'level',
+    title: '关卡策划',
+    icon: Map,
+    eyebrow: 'LEVEL',
+    description: '关卡节奏、难度曲线、敌人配置与奖励投放。把一关的体验拆成可调整的节点。',
+    status: '即将接入',
+  },
 ];
 
 export function PlanningWorkspace({ guest }: { guest: boolean }) {
@@ -50,7 +59,7 @@ export function PlanningWorkspace({ guest }: { guest: boolean }) {
           <h1>把想法变成<br /><em>可推演的系统。</em></h1>
           <p>
             文档负责解释，表格负责计算，场景负责比较。
-            先读规则，再动手调；原始基准永远不被覆盖。
+            数值、系统、战斗、关卡四类策划共用同一套版本和项目结构。
           </p>
         </div>
         <div className="planning-access">
@@ -67,7 +76,7 @@ export function PlanningWorkspace({ guest }: { guest: boolean }) {
         {tools.map((tool) => {
           const Icon = tool.icon;
           return (
-            <article className="planning-card" key={tool.id}>
+            <article className="planning-card" key={tool.id} data-planning-tool={tool.id}>
               <div className="planning-card-head">
                 <span className="planning-icon"><Icon size={19} /></span>
                 <span className="planning-eyebrow">{tool.eyebrow}</span>

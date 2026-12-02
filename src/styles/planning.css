@@ -1,5 +1,8 @@
 .planning-workspace {
-  width: min(100%, 1120px);
+  --planning-content-max: 1120px;
+  --planning-grid-min: 220px;
+  --planning-gap: 12px;
+  width: min(100%, var(--planning-content-max));
   margin: 0 auto;
   padding: 34px 34px 64px;
 }
@@ -51,8 +54,8 @@
 .planning-badge.is-guest { color: var(--muted); }
 .planning-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(var(--planning-grid-min), 1fr));
+  gap: var(--planning-gap);
   margin: 18px 0;
 }
 .planning-card {
