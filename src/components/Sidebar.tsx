@@ -33,17 +33,8 @@ import { DropdownMenu, type MenuItem } from './DropdownMenu';
 import { ModuleDialog } from './ModuleDialog';
 import { FolderImportDialog } from './FolderImportDialog';
 import type { Module, PageMeta } from '../types';
+import { navStorageKey, readExpandedNav, writeExpandedNav } from '../state/navState';
 import { cn, getErrorMessage, isApplePlatform } from '../utils';
-
-const COLLAPSE_KEY = 'devforge.collapsed';
-
-function readCollapsed(): Set<string> {
-  try {
-    const raw = localStorage.getItem(COLLAPSE_KEY);
-    if (raw) return new Set(JSON.parse(raw) as string[]);
-  } catch { /* ignore */ }
-  return new Set();
-}
 
 export function Sidebar({
   open,
@@ -59,7 +50,9 @@ export function Sidebar({
   const { confirm } = useConfirm();
   const navigate = useNavigate();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState<Set<string>>(readCollapsed);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const navKey = navStorageKey('admin', data?.user?.id);
+  const [navHydratedKey, setNavHydratedKey] = useState('');
   const searchShortcut = isApplePlatform() ? '⌘ K' : 'Ctrl K';
   const [moduleDialog, setModuleDialog] = useState<{
     open: boolean;
@@ -112,11 +105,18 @@ export function Sidebar({
     : '';
 
   useEffect(() => {
-    try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...collapsed])); } catch { /* ignore */ }
-  }, [collapsed]);
+    if (!data || !navKey || navHydratedKey === navKey) return;
+    setExpanded(readExpandedNav(navKey));
+    setNavHydratedKey(navKey);
+  }, [data, navKey, navHydratedKey]);
+
+  useEffect(() => {
+    if (!navKey || navHydratedKey !== navKey) return;
+    writeExpandedNav(navKey, expanded);
+  }, [expanded, navKey, navHydratedKey]);
 
   function toggle(key: string) {
-    setCollapsed((prev) => {
+    setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -137,7 +137,7 @@ export function Sidebar({
         title: '未命名页面',
         icon: '📄',
       });
-      if (parentId) setCollapsed((prev) => { const next = new Set(prev); next.delete(`page:${parentId}`); return next; });
+      if (parentId) setExpanded((prev) => { const next = new Set(prev); next.add(`page:${parentId}`); return next; });
       await refresh();
       go(`/page/${result.page.id}`);
       toast('页面已创建，直接开始写吧。', 'success');
@@ -411,7 +411,7 @@ export function Sidebar({
               modulesByParent={modulesByParent}
               pagesByParent={pagesByParent}
               activePageId={activePageId}
-              collapsed={collapsed}
+              expanded={expanded}
               onToggle={toggle}
               onNavigate={go}
               onAddPage={(moduleId) => { void addPage(moduleId); }}
@@ -484,7 +484,7 @@ function ModuleNode({
   modulesByParent,
   pagesByParent,
   activePageId,
-  collapsed,
+  expanded,
   onToggle,
   onNavigate,
   onAddPage,
@@ -500,7 +500,7 @@ function ModuleNode({
   modulesByParent: Map<string, Module[]>;
   pagesByParent: Map<string, PageMeta[]>;
   activePageId: string;
-  collapsed: Set<string>;
+  expanded: Set<string>;
   onToggle: (key: string) => void;
   onNavigate: (path: string) => void;
   onAddPage: (moduleId: string) => void;
@@ -511,7 +511,7 @@ function ModuleNode({
   dragOver?: boolean;
 }) {
   const key = `module:${module.id}`;
-  const isCollapsed = collapsed.has(key);
+  const isCollapsed = !expanded.has(key);
   const pages = pagesByParent.get(key) || [];
   const children = modulesByParent.get(module.id) || [];
   const hasChildren = pages.length > 0 || children.length > 0;
@@ -571,7 +571,7 @@ function ModuleNode({
               depth={depth}
               activeId={activePageId}
               pagesByParent={pagesByParent}
-              collapsed={collapsed}
+              expanded={expanded}
               onToggle={onToggle}
               onNavigate={onNavigate}
             />
@@ -585,7 +585,7 @@ function ModuleNode({
               modulesByParent={modulesByParent}
               pagesByParent={pagesByParent}
               activePageId={activePageId}
-              collapsed={collapsed}
+              expanded={expanded}
               onToggle={onToggle}
               onNavigate={onNavigate}
               onAddPage={onAddPage}
@@ -603,7 +603,7 @@ function PageNode({
   depth,
   activeId,
   pagesByParent,
-  collapsed,
+  expanded,
   onToggle,
   onNavigate,
 }: {
@@ -611,13 +611,13 @@ function PageNode({
   depth: number;
   activeId: string;
   pagesByParent: Map<string, PageMeta[]>;
-  collapsed: Set<string>;
+  expanded: Set<string>;
   onToggle: (key: string) => void;
   onNavigate: (path: string) => void;
 }) {
   const children = pagesByParent.get(page.id) || [];
   const key = `page:${page.id}`;
-  const isCollapsed = collapsed.has(key);
+  const isCollapsed = !expanded.has(key);
   return (
     <>
       <div className={cn('side-page-row', activeId === page.id && 'is-active')} style={{ paddingLeft: 12 + depth * 14 }}>
@@ -645,7 +645,7 @@ function PageNode({
             depth={depth + 1}
             activeId={activeId}
             pagesByParent={pagesByParent}
-            collapsed={collapsed}
+            expanded={expanded}
             onToggle={onToggle}
             onNavigate={onNavigate}
           />

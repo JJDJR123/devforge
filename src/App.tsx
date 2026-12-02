@@ -31,6 +31,7 @@ export function App() {
   const [entryMode, setEntryMode] = useState<EntryMode>(readEntryMode);
   const [introSeen, setIntroSeen] = useState(readIntroSeen);
   const isAdminEntry = location.pathname.replace(/\/+$/, '') === '/admin';
+  const isPlanningEntry = location.pathname.startsWith('/planning');
   const isApplyEntry = location.pathname.replace(/\/+$/, '') === '/apply';
   const isWorksEntry = location.pathname.replace(/\/+$/, '') === '/works';
   const isForgePreview = location.pathname.replace(/\/+$/, '') === '/forge-preview';
@@ -65,6 +66,9 @@ export function App() {
   }
 
   useEffect(() => {
+    if (phase === 'ready' && isPlanningEntry && !user && entryMode !== 'guest') {
+      rememberEntry('guest');
+    }
     // Entering through /admin with an existing session should keep the admin
     // in admin mode when they later navigate to /.
     if (phase === 'ready' && isAdminEntry && entryMode !== 'admin') {
@@ -89,6 +93,7 @@ export function App() {
       enterPublic();
       navigate('/', { replace: true });
     };
+    if (isPlanningEntry) return <PublicApp onExitGuest={exitGuest} />;
     if (isAdminEntry) {
       return (
         <AuthScreen
@@ -115,6 +120,10 @@ export function App() {
   }
   if (phase === 'ready' && data) {
     if (isForgePreview) return <Navigate to="/" replace />;
+    if (isPlanningEntry) {
+      if (user?.role === 'admin') return <Shell />;
+      return <PublicApp member={user?.role === 'reader'} onExitGuest={exitGuest} />;
+    }
     if (preview && !isAdminEntry) return <PublicApp preview />;
     if (isAdminEntry) return <Shell />;
     if (entryMode === 'guest') return <PublicApp onExitGuest={exitGuest} />;

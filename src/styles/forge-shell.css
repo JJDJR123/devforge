@@ -240,3 +240,8 @@
   .topbar-nav-item span { display: none; }
   .topbar-nav-item { width: 30px; justify-content: center; padding: 0; }
 }
+
+/* Planning workspace: keep the global navigation out of the way by default. */
+.app-shell.planning-mode:not(.sidebar-open) .sidebar { display: none; }
+.app-shell.planning-mode .topbar-menu { display: inline-flex; }
+

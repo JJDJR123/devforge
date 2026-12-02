@@ -5,6 +5,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
   Eye,
   FileText,
   Globe2,
@@ -32,6 +33,7 @@ import { ModuleIconContent } from '../components/ModuleIcon';
 import { SearchDialog } from '../components/SearchDialog';
 import { MemberHome } from './MemberHome';
 import { GuestPreview } from './GuestPreview';
+import { PlanningWorkspace } from '../views/PlanningWorkspace';
 import { PublicModule } from './PublicModule';
 import { PublicPage } from './PublicPage';
 import { MemberKbView } from '../views/MemberKbView';
@@ -42,26 +44,21 @@ import { FriendsView } from '../views/FriendsView';
 import { UpdateModal } from '../components/UpdateModal';
 import { hasUnseenUpdates, markUpdatesSeen } from '../updates';
 import { FEATURES } from '../features';
+import { navStorageKey, readExpandedNav, writeExpandedNav } from '../state/navState';
 import '../styles/public-guest.css';
-
-const COLLAPSE_KEY = 'devforge.public.collapsed';
-
-function readCollapsed(): Set<string> {
-  try {
-    const raw = localStorage.getItem(COLLAPSE_KEY);
-    if (raw) return new Set(JSON.parse(raw) as string[]);
-  } catch { /* ignore */ }
-  return new Set();
-}
 
 export function PublicApp({ preview = false, member = false, onExitGuest }: { preview?: boolean; member?: boolean; onExitGuest?: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { logout } = useApp();
+  const { logout, user } = useApp();
   const [data, setData] = useState<PublicBootstrap | null>(null);
+  const isPlanning = location.pathname.startsWith('/planning');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const publicNavKey = navStorageKey('public', member ? user?.id : null);
+  const [navHydratedKey, setNavHydratedKey] = useState('');
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [searchOpen, setSearchOpen] = useState(false);
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [updateUnread, setUpdateUnread] = useState(() => member && hasUnseenUpdates('reader'));
@@ -98,6 +95,22 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
   useEffect(() => {
     setSidebarOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!publicNavKey) {
+      setExpanded(new Set());
+      setNavHydratedKey('');
+      return;
+    }
+    if (navHydratedKey === publicNavKey) return;
+    setExpanded(readExpandedNav(publicNavKey));
+    setNavHydratedKey(publicNavKey);
+  }, [publicNavKey, navHydratedKey]);
+
+  useEffect(() => {
+    if (!publicNavKey || navHydratedKey !== publicNavKey) return;
+    writeExpandedNav(publicNavKey, expanded);
+  }, [expanded, publicNavKey, navHydratedKey]);
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
@@ -141,7 +154,9 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
     );
   }
 
-  const title = location.pathname.startsWith('/module/')
+  const title = location.pathname.startsWith('/planning')
+    ? '策划工作台'
+    : location.pathname.startsWith('/module/')
     ? '模块'
     : location.pathname.startsWith('/page/')
       ? '页面'
@@ -159,6 +174,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
 
   const topNav = member ? [
     { label: '公开首页', path: '/', icon: Globe2 },
+    { label: '策划工作台', path: '/planning', icon: ClipboardList },
     { label: '成员知识库', path: '/kb', icon: BookOpen },
     ...(FEATURES.memberAssets ? [{ label: '成员素材库', path: '/assets', icon: Images }] : []),
     { label: '聊天室', path: '/chat', icon: MessageCircle },
@@ -166,6 +182,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
     { label: '好友', path: '/friends', icon: UserRound },
   ] : [
     { label: '公开首页', path: '/', icon: Globe2 },
+    { label: '策划工作台', path: '/planning', icon: ClipboardList },
     ...(data.site.visibility?.knowledge !== false ? [{ label: '公开知识库', path: '/kb', icon: Lock, locked: false }] : []),
     ...(data.site.visibility?.mailbox !== false ? [{ label: '站内信箱', path: '/mailbox', icon: Lock, locked: true }] : []),
     ...(data.site.visibility?.chat ? [{ label: '成员聊天室', path: '/chat', icon: Lock, locked: true }] : []),
@@ -176,16 +193,27 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
     ? location.pathname === '/'
     : location.pathname.startsWith(path);
 
+  function toggleExpanded(key: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
   async function handleLogout() {
     await logout();
     navigate('/admin');
   }
 
   return (
-    <div className={cn('app-shell public-shell', sidebarOpen && 'sidebar-open')}>
+    <div className={cn('app-shell public-shell', sidebarOpen && 'sidebar-open', isPlanning && 'planning-mode')}>
       <PublicSidebar
         data={data}
         member={member}
+        expanded={expanded}
+        onToggle={toggleExpanded}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onOpenSearch={() => setSearchOpen(true)}
@@ -195,7 +223,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
       <div className="app-main">
         <header className="topbar public-topbar">
           <div className="topbar-left">
-            <button type="button" className="icon-btn topbar-menu" onClick={() => setSidebarOpen(true)} aria-label="打开侧栏">
+            <button type="button" className="icon-btn topbar-menu" onClick={() => setSidebarOpen((value) => !value)} aria-label="打开侧栏">
               <Menu size={19} />
             </button>
             <div className="topbar-crumb">
@@ -286,6 +314,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
               path="/"
               element={<MemberHome data={data} onOpenSearch={() => setSearchOpen(true)} guest={!member} />}
             />
+            <Route path="/planning" element={<PlanningWorkspace guest={!member} />} />
             <Route path="/module/:moduleId" element={<PublicModule data={data} />} />
             <Route path="/page/:pageId" element={<PublicPage data={data} />} />
             {member ? <Route path="/kb" element={<MemberKbView />} /> : null}
@@ -330,16 +359,19 @@ function PublicSidebar({
   open,
   onClose,
   onOpenSearch,
+  expanded,
+  onToggle,
 }: {
   data: PublicBootstrap;
   member: boolean;
   open: boolean;
   onClose: () => void;
   onOpenSearch: () => void;
+  expanded: Set<string>;
+  onToggle: (key: string) => void;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState<Set<string>>(readCollapsed);
   const searchShortcut = isApplePlatform() ? '⌘ K' : 'Ctrl K';
   const modules = useMemo(
     () => [...data.modules].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -369,18 +401,7 @@ function PublicSidebar({
     return map;
   }, [data.pages]);
 
-  useEffect(() => {
-    try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...collapsed])); } catch { /* ignore */ }
-  }, [collapsed]);
 
-  function toggle(key: string) {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }
 
   function go(path: string) {
     navigate(path);
@@ -394,12 +415,12 @@ function PublicSidebar({
   function renderPage(page: PageMeta, depth: number): ReactElement {
     const children = pagesByParent.get(page.id) || [];
     const key = `page:${page.id}`;
-    const isCollapsed = collapsed.has(key);
+    const isCollapsed = !expanded.has(key);
     return (
       <div key={page.id}>
         <div className={cn('side-page-row', activePageId === page.id && 'is-active')} style={{ paddingLeft: 12 + depth * 14 }}>
           {children.length ? (
-            <button type="button" className="side-collapse page-collapse" onClick={() => toggle(key)} aria-label={isCollapsed ? '展开子页面' : '收起子页面'}>
+            <button type="button" className="side-collapse page-collapse" onClick={() => onToggle(key)} aria-label={isCollapsed ? '展开子页面' : '收起子页面'}>
               {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
             </button>
           ) : <span className="page-indent" />}
@@ -415,13 +436,13 @@ function PublicSidebar({
 
   function renderModule(module: Module, depth: number): ReactElement {
     const key = `module:${module.id}`;
-    const isCollapsed = collapsed.has(key);
+    const isCollapsed = !expanded.has(key);
     const pages = pagesByParent.get(key) || [];
     const children = modulesByParent.get(module.id) || [];
     return (
       <div className="side-module" key={module.id} style={depth > 0 ? { marginLeft: 10 + depth * 4 } : undefined}>
         <div className="side-module-head">
-          <button type="button" className="side-collapse" onClick={() => toggle(key)} aria-label={isCollapsed ? '展开模块' : '收起模块'}>
+          <button type="button" className="side-collapse" onClick={() => onToggle(key)} aria-label={isCollapsed ? '展开模块' : '收起模块'}>
             {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
           </button>
           <button type="button" className="side-module-link" onClick={() => go(`/module/${module.id}`)}>

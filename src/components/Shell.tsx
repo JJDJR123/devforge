@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import {
   BookOpen,
   Briefcase,
+  ClipboardList,
   Gamepad2,
   Images,
   LayoutDashboard,
@@ -34,18 +35,21 @@ import { ProjectsView } from '../views/ProjectsView';
 import { AccountAdminView } from '../views/AccountAdminView';
 import { ChatView } from '../views/ChatView';
 import { FriendsView } from '../views/FriendsView';
+import { PlanningWorkspace } from '../views/PlanningWorkspace';
 
 export function Shell() {
   const { data } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const isPlanning = location.pathname.startsWith('/planning');
   const [searchOpen, setSearchOpen] = useState(false);
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [updateUnread, setUpdateUnread] = useState(() => hasUnseenUpdates('admin'));
   const searchShortcut = isApplePlatform() ? '⌘ K' : 'Ctrl K';
   const navItems = [
     { label: '总览', path: '/', icon: LayoutDashboard },
+    { label: '策划', path: '/planning', icon: ClipboardList },
     { label: '设置', path: '/settings', icon: Settings },
     { label: '知识库', path: '/kb', icon: BookOpen },
     { label: '素材库', path: '/assets', icon: Images },
@@ -84,7 +88,9 @@ export function Shell() {
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
 
-  const title = location.pathname.startsWith('/page/')
+  const title = location.pathname.startsWith('/planning')
+    ? '策划工作台'
+    : location.pathname.startsWith('/page/')
     ? '页面'
     : location.pathname.startsWith('/module/')
       ? '模块'
@@ -113,14 +119,14 @@ export function Shell() {
                       : '总览';
 
   return (
-    <div className={cn('app-shell', sidebarOpen && 'sidebar-open')}>
+    <div className={cn('app-shell', sidebarOpen && 'sidebar-open', isPlanning && 'planning-mode')}>
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onOpenSearch={() => setSearchOpen(true)} />
       {sidebarOpen ? <button type="button" className="sidebar-scrim" onClick={() => setSidebarOpen(false)} aria-label="关闭侧栏" /> : null}
 
       <div className="app-main">
         <header className="topbar">
           <div className="topbar-left">
-            <button type="button" className="icon-btn topbar-menu" onClick={() => setSidebarOpen(true)} aria-label="打开侧栏">
+            <button type="button" className="icon-btn topbar-menu" onClick={() => setSidebarOpen((value) => !value)} aria-label="打开侧栏">
               <Menu size={19} />
             </button>
             <div className="topbar-crumb">
@@ -196,6 +202,7 @@ export function Shell() {
         <main className="app-view" key={location.pathname}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/planning" element={<PlanningWorkspace guest={false} />} />
             <Route path="/module/:moduleId" element={<ModuleView />} />
             <Route path="/page/:pageId" element={<PageView />} />
             <Route path="/kb" element={<KnowledgeView />} />

@@ -1,0 +1,115 @@
+import {
+  ArrowUpRight,
+  BookOpenCheck,
+  Calculator,
+  ClipboardList,
+  Download,
+  FileText,
+  FlaskConical,
+  LockKeyhole,
+  Swords,
+  Workflow,
+} from 'lucide-react';
+import '../styles/planning.css';
+
+const RULES_URL = `/docs/${encodeURIComponent('策划文档拆分与生成规则.md')}`;
+
+const tools = [
+  {
+    id: 'numeric',
+    title: '数值策划',
+    icon: Calculator,
+    eyebrow: 'NUMERIC',
+    description: '数值表、公式、成长曲线与产销模型。上传基准表，在本地场景里调参和对比。',
+    status: '工作台骨架',
+  },
+  {
+    id: 'system',
+    title: '系统策划',
+    icon: Workflow,
+    eyebrow: 'SYSTEM',
+    description: '系统规则、功能拆解、流程图和依赖关系。让文档和规则表放在同一个项目里。',
+    status: '即将接入',
+  },
+  {
+    id: 'combat',
+    title: '战斗策划',
+    icon: Swords,
+    eyebrow: 'COMBAT',
+    description: '战斗公式、单位属性、TTK 与模拟。把“手感”拆成可以验证的参数。',
+    status: '即将接入',
+  },
+];
+
+export function PlanningWorkspace({ guest }: { guest: boolean }) {
+  return (
+    <section className="planning-workspace">
+      <header className="planning-hero">
+        <div>
+          <span className="eyebrow"><ClipboardList size={12} /> PLANNING / 策划工作台</span>
+          <h1>把想法变成<br /><em>可推演的系统。</em></h1>
+          <p>
+            文档负责解释，表格负责计算，场景负责比较。
+            先读规则，再动手调；原始基准永远不被覆盖。
+          </p>
+        </div>
+        <div className="planning-access">
+          <span className={guest ? 'planning-badge is-guest' : 'planning-badge is-member'}>
+            {guest ? <LockKeyhole size={13} /> : <BookOpenCheck size={13} />}
+            {guest ? '游客可浏览' : '已登录 · 可使用'}
+          </span>
+          <strong>{guest ? '先看看工作台怎么组织' : '工作台首版骨架已就位'}</strong>
+          <span>{guest ? '登录后可使用完整工作台。' : '数值 Excel 实验台将在下一阶段接入。'}</span>
+        </div>
+      </header>
+
+      <div className="planning-grid">
+        {tools.map((tool) => {
+          const Icon = tool.icon;
+          return (
+            <article className="planning-card" key={tool.id}>
+              <div className="planning-card-head">
+                <span className="planning-icon"><Icon size={19} /></span>
+                <span className="planning-eyebrow">{tool.eyebrow}</span>
+                <em>{tool.status}</em>
+              </div>
+              <h2>{tool.title}</h2>
+              <p>{tool.description}</p>
+              <div className="planning-card-foot">
+                <span><FlaskConical size={12} /> 基准 / 场景 / 对比</span>
+                <span className="planning-card-state">
+                  {tool.id === 'numeric' ? '首版骨架' : '即将接入'} <ArrowUpRight size={13} />
+                </span>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      <section className="planning-rules">
+        <div className="planning-rules-icon"><FileText size={20} /></div>
+        <div className="planning-rules-copy">
+          <span className="eyebrow">STANDARD / 上传规范</span>
+          <h2>文档拆分与生成规则</h2>
+          <p>
+            后续策划文档、数值表和工作簿都按这份规则拆分、命名和上传。
+            规则文档也保存在网站中，可随时查看或下载，避免本地文件丢失。
+          </p>
+        </div>
+        <div className="planning-rules-actions">
+          <a className="btn btn-primary" href={RULES_URL} download>
+            <Download size={14} /> 下载 Markdown
+          </a>
+          <a className="btn btn-ghost" href={RULES_URL} target="_blank" rel="noreferrer">
+            查看原文 <ArrowUpRight size={13} />
+          </a>
+        </div>
+      </section>
+
+      <div className="planning-note">
+        <strong>上传约定</strong>
+        <span>一个项目一个文件夹 · 一篇文档一个主题 · 一个模型一个工作簿 · 原始基准只读</span>
+      </div>
+    </section>
+  );
+}
