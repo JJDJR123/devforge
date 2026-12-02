@@ -1653,6 +1653,13 @@ const DEFAULT_SITE = {
     projects: false,
   },
   pageCopy: DEFAULT_PAGE_COPY,
+  home: {
+    featurePageIds: [],
+    featuredModuleIds: [],
+    moduleCopy: {},
+    backgroundUrl: '',
+    backgroundCrop: { x: 50, y: 50, zoom: 1 },
+  },
 };
 
 export function getSiteSettings() {
@@ -1681,6 +1688,15 @@ export function getSiteSettings() {
       ...(site.sections && typeof site.sections === 'object' ? site.sections : {}),
     },
     pageCopy,
+    home: {
+      ...DEFAULT_SITE.home,
+      ...(site.home && typeof site.home === 'object' ? site.home : {}),
+      backgroundCrop: {
+        ...DEFAULT_SITE.home.backgroundCrop,
+        ...(site.home?.backgroundCrop && typeof site.home.backgroundCrop === 'object' ? site.home.backgroundCrop : {}),
+      },
+      moduleCopy: site.home?.moduleCopy && typeof site.home.moduleCopy === 'object' ? site.home.moduleCopy : {},
+    },
   };
 }
 
@@ -1689,6 +1705,25 @@ export function updateSiteSettings(patch) {
   const copy = patch.copy && typeof patch.copy === 'object' ? patch.copy : {};
   const visibility = patch.visibility && typeof patch.visibility === 'object' ? patch.visibility : {};
   const sections = patch.sections && typeof patch.sections === 'object' ? patch.sections : {};
+  const homeInput = patch.home && typeof patch.home === 'object' ? patch.home : {};
+  const pageIds = Array.isArray(homeInput.featurePageIds)
+    ? [...new Set(homeInput.featurePageIds.map((id) => String(id)).filter(Boolean))].slice(0, 4)
+    : current.home.featurePageIds;
+  const moduleIds = Array.isArray(homeInput.featuredModuleIds)
+    ? [...new Set(homeInput.featuredModuleIds.map((id) => String(id)).filter(Boolean))].slice(0, 30)
+    : current.home.featuredModuleIds;
+  const moduleCopy = {};
+  if (homeInput.moduleCopy && typeof homeInput.moduleCopy === 'object') {
+    for (const [id, value] of Object.entries(homeInput.moduleCopy)) {
+      if (!value || typeof value !== 'object') continue;
+      const item = value;
+      moduleCopy[id] = {
+        title: typeof item.title === 'string' ? item.title.trim().slice(0, 40) : undefined,
+        description: typeof item.description === 'string' ? item.description.trim().slice(0, 120) : undefined,
+        visible: typeof item.visible === 'boolean' ? item.visible : true,
+      };
+    }
+  }
   const pageCopy = {};
   for (const key of Object.keys(DEFAULT_PAGE_COPY)) {
     const next = patch.pageCopy?.[key] && typeof patch.pageCopy[key] === 'object' ? patch.pageCopy[key] : {};
@@ -1721,6 +1756,17 @@ export function updateSiteSettings(patch) {
       projects: typeof sections.projects === 'boolean' ? sections.projects : current.sections.projects,
     },
     pageCopy,
+    home: {
+      featurePageIds: pageIds,
+      featuredModuleIds: moduleIds,
+      moduleCopy: Object.keys(moduleCopy).length ? moduleCopy : current.home.moduleCopy,
+      backgroundUrl: typeof homeInput.backgroundUrl === 'string' ? homeInput.backgroundUrl.trim().slice(0, 500) : current.home.backgroundUrl,
+      backgroundCrop: {
+        x: Number.isFinite(Number(homeInput.backgroundCrop?.x)) ? Math.max(0, Math.min(100, Number(homeInput.backgroundCrop.x))) : current.home.backgroundCrop.x,
+        y: Number.isFinite(Number(homeInput.backgroundCrop?.y)) ? Math.max(0, Math.min(100, Number(homeInput.backgroundCrop.y))) : current.home.backgroundCrop.y,
+        zoom: Number.isFinite(Number(homeInput.backgroundCrop?.zoom)) ? Math.max(1, Math.min(3, Number(homeInput.backgroundCrop.zoom))) : current.home.backgroundCrop.zoom,
+      },
+    },
   };
   if (!next.name) next.name = DEFAULT_SITE.name;
   for (const key of Object.keys(DEFAULT_SITE.copy)) {
@@ -1819,6 +1865,12 @@ export function getPublicBootstrap() {
       logoUrl: site.logoUrl.startsWith('/api/assets/')
         ? site.logoUrl.replace('/api/assets/', '/api/public/assets/')
         : site.logoUrl,
+      home: {
+        ...site.home,
+        backgroundUrl: site.home?.backgroundUrl?.startsWith('/api/assets/')
+          ? site.home.backgroundUrl.replace('/api/assets/', '/api/public/assets/')
+          : site.home?.backgroundUrl || '',
+      },
     },
     theme: getTheme(),
     modules,

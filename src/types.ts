@@ -253,6 +253,24 @@ export type PageCopy = {
   description: string;
 };
 
+export type HomeModuleCopy = {
+  title?: string;
+  description?: string;
+  visible?: boolean;
+};
+
+export type HomeSettings = {
+  featurePageIds: string[];
+  featuredModuleIds: string[];
+  moduleCopy: Record<string, HomeModuleCopy>;
+  backgroundUrl: string;
+  backgroundCrop: {
+    x: number;
+    y: number;
+    zoom: number;
+  };
+};
+
 export type SiteSettings = {
   name: string;
   tagline: string;
@@ -261,6 +279,7 @@ export type SiteSettings = {
   visibility: SiteVisibility;
   sections: SiteSections;
   pageCopy: Record<PageCopyKey, PageCopy>;
+  home: HomeSettings;
 };
 
 export type Module = {

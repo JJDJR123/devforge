@@ -1346,7 +1346,8 @@ app.put('/api/settings/site', { preHandler: requireAuth }, async (req, reply) =>
   const visibility = body.visibility && typeof body.visibility === 'object' ? body.visibility : {};
   const sections = body.sections && typeof body.sections === 'object' ? body.sections : {};
   const pageCopy = body.pageCopy && typeof body.pageCopy === 'object' ? body.pageCopy : {};
-  const site = updateSiteSettings({ name, tagline, logoUrl, copy, visibility, sections, pageCopy });
+  const home = body.home && typeof body.home === 'object' ? body.home : {};
+  const site = updateSiteSettings({ name, tagline, logoUrl, copy, visibility, sections, pageCopy, home });
   return { site };
 });
 

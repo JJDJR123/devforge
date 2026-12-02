@@ -20,6 +20,10 @@ try {
   Pop-Location
 }
 
+Write-Host "[deploy] uploading server..."
+& scp -i $Key -o BatchMode=yes -o ConnectTimeout=15 "$root\server\index.js" "$root\server\db.js" "${Server}:/opt/devforge/server/"
+if ($LASTEXITCODE -ne 0) { throw "server upload failed" }
+
 Write-Host "[deploy] uploading dist..."
 & ssh -i $Key -o BatchMode=yes -o ConnectTimeout=15 $Server "rm -rf /opt/devforge/dist-next && mkdir -p /opt/devforge/dist-next"
 if ($LASTEXITCODE -ne 0) { throw "remote prepare failed" }
