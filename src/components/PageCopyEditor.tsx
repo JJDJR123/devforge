@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Loader2, PencilLine, X } from 'lucide-react';
+import { Check, LayoutPanelTop, Loader2, PencilLine, X } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../state/AppContext';
@@ -7,6 +7,7 @@ import { useToast } from '../components/Toast';
 import { getErrorMessage } from '../utils';
 import { DEFAULT_PAGE_COPY, pageCopyKeyForPath, pageCopyOf } from '../pageCopy';
 import type { PageCopy } from '../types';
+import { HomeSettingsDialog } from './HomeSettingsDialog';
 import '../styles/page-copy.css';
 
 export function PageCopyEditor() {
@@ -18,6 +19,7 @@ export function PageCopyEditor() {
   const [draft, setDraft] = useState<PageCopy | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [homeOpen, setHomeOpen] = useState(false);
 
   useEffect(() => {
     setOpen(false);
@@ -91,6 +93,17 @@ export function PageCopyEditor() {
               </label>
             </div>
 
+            {key === 'dashboard' ? (
+              <div className="page-copy-home-panel">
+                <span>HOME / 首页专属</span>
+                <strong>精选模块与作品卡片</strong>
+                <p>本页文案只改标题和说明。卡片页面、精选模块、模块文案、背景和移动速度在首页设置里。</p>
+                <button type="button" className="btn btn-ghost" onClick={() => { setOpen(false); setHomeOpen(true); }}>
+                  <LayoutPanelTop size={13} /> 打开首页设置
+                </button>
+              </div>
+            ) : null}
+
             <div className="page-copy-preview">
               <div className="page-copy-preview-bar"><i /><i /><i /><span>LIVE PREVIEW</span></div>
               <div className="page-copy-preview-body">
@@ -115,6 +128,7 @@ export function PageCopyEditor() {
           </section>
         </>
       ) : null}
+      {homeOpen ? <HomeSettingsDialog onClose={() => setHomeOpen(false)} /> : null}
     </>
   );
 }
