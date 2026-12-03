@@ -143,7 +143,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
   const [monsterId, setMonsterId] = useState(model.archetypes[0]?.id || 'assassin');
   const [monsterLevel, setMonsterLevel] = useState(1);
   const [battle, setBattle] = useState<BattleState | null>(null);
-  const [buildInfo, setBuildInfo] = useState<{ base: RpgStat; gear: RpgStat; total: RpgStat; items: ItemStats[] } | null>(null);
+  const [buildInfo, setBuildInfo] = useState<{ base: RpgStat; gear: RpgStat; total: RpgStat; items: ItemStats[]; missing: string[] } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'equipment' | 'classes' | 'monsters'>('equipment');
@@ -194,14 +194,16 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
   }
 
   function resolveBuild() {
-    const parsed = SLOTS.map((slot) => parseEquipmentId(ids[slot]));
-    if (parsed.some((value) => !value)) return { error: '装备 ID 格式不对，应为 10-等级-颜色-部位-职业。' } as const;
-    if (parsed.some((value) => value!.classId !== classId)) return { error: '装备职业和当前角色不一致。' } as const;
-    const tiers = new Set(parsed.map((value) => value!.tier));
-    if (tiers.size > 1) return { error: '三件装备必须同等级。' } as const;
-    const items = SLOTS.map((slot) => itemsById.get(ids[slot]));
-    if (items.some((item) => !item)) return { error: '查不到这个装备 ID，请先查表。' } as const;
-    return { items: items as RpgEquipment[], tier: parsed[0]!.tier } as const;
+    const valid: RpgEquipment[] = [];
+    const missing: string[] = [];
+    for (const slot of SLOTS) {
+      const item = itemsById.get(ids[slot]);
+      if (!item || item.classId !== classId) missing.push(ids[slot]);
+      else valid.push(item);
+    }
+    const tiers = new Set(valid.map((item) => item.tier));
+    if (tiers.size > 1) return { error: '已填入的装备必须同等级。' } as const;
+    return { items: valid, missing } as const;
   }
 
   function resetBattle() {
@@ -214,11 +216,11 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
       setError(build.error || '装备配置不正确。');
       return;
     }
-    setError('');
+    setError(build.missing.length ? `未找到 ${build.missing.join('、')}，对应装备属性按 0 计算。` : '');
     const itemStats = build.items.map((item) => calculateItemStats(model, item, 'random'));
     const nextBuild = buildPlayerStats(model, character, itemStats);
     const archetype = model.archetypes.find((item) => item.id === monsterId) || model.archetypes[0];
-    setBuildInfo({ ...nextBuild, items: itemStats });
+    setBuildInfo({ ...nextBuild, items: itemStats, missing: build.missing });
     setBattle(createBattle(character.name, nextBuild.total, generateMonster(archetype, monsterLevel, model.config.monsterScales?.[monsterLevel] ?? 1), model.config.defenseCoefficient, model.config.maxRounds));
   }
 
@@ -278,6 +280,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
                 </div>
                 <div className="rpg-item-breakdown">
                   {buildInfo.items.map((item) => <span key={item.id}>{SLOT_NAMES[item.slot]} · {item.hp}/{item.def}/{item.atk}</span>)}
+                  {buildInfo.missing.map((id) => <span className="rpg-missing-item" key={id}>{id} · 0/0/0</span>)}
                 </div>
               </>
             ) : <p>填入三件装备 ID，点重置后显示基础值与装备加成。</p>}
