@@ -16,6 +16,7 @@ import { clearPageDraft, readPageDraft, writePageDraft, type PageDraft } from '.
 import { useToast } from './Toast';
 import { useApp } from '../state/AppContext';
 import { EmbedBlock } from './EmbedBlock';
+import { ModelBlock } from './ModelBlock';
 import { LinkPicker } from './LinkPicker';
 import { WikiPreview } from './WikiPreview';
 import { wikiLinksToMarks } from '../wikilinks';
@@ -51,6 +52,7 @@ const schema = BlockNoteSchema.create({
   blockSpecs: {
     ...defaultBlockSpecs,
     embed: EmbedBlock(),
+    model: ModelBlock(),
   },
 });
 
