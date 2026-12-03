@@ -512,6 +512,14 @@ function migrate() {
     db.exec('PRAGMA user_version = 25;');
   }
 
+  if (version < 26) {
+    const columns = db.prepare('PRAGMA table_info(pages)').all().map((column) => column.name);
+    if (!columns.includes('decoration')) {
+      db.exec("ALTER TABLE pages ADD COLUMN decoration TEXT NOT NULL DEFAULT '{}'");
+    }
+    db.exec('PRAGMA user_version = 26;');
+  }
+
   const stamp = now();
   db.prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
     .run('theme', JSON.stringify(DEFAULT_THEME), stamp);
@@ -1058,6 +1066,16 @@ export function reorderModules(ids) {
 /* pages                                                               */
 /* ------------------------------------------------------------------ */
 
+const parsePageDecoration = (value) => {
+  if (!value) return null;
+  try {
+    const parsed = typeof value === 'string' ? JSON.parse(value) : value;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
 const pageMetaFromRow = (row) => row && ({
   id: row.id,
   moduleId: row.module_id,
@@ -1069,6 +1087,7 @@ const pageMetaFromRow = (row) => row && ({
   todoTotal: row.todo_total ?? 0,
   todoDone: row.todo_done ?? 0,
   locked: !!row.locked,
+  decoration: parsePageDecoration(row.decoration),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -1238,6 +1257,13 @@ export function updatePageContent(id, blocks, searchText) {
   `).run(JSON.stringify(safeBlocks), text, todo.total, todo.done, now(), id);
   rebuildPageLinks(id);
   return db.prepare('SELECT updated_at, todo_total, todo_done, locked FROM pages WHERE id = ?').get(id);
+}
+
+export function updatePageDecoration(id, decoration) {
+  const value = decoration && typeof decoration === 'object' ? decoration : {};
+  db.prepare('UPDATE pages SET decoration = ?, updated_at = ? WHERE id = ?')
+    .run(JSON.stringify(value), now(), id);
+  return getPage(id);
 }
 
 export function setPageLocked(id, locked) {

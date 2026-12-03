@@ -299,6 +299,17 @@ export type Module = {
   updatedAt: string;
 };
 
+export type PageDecoration = {
+  enabled: boolean;
+  src: string;
+  top: number;
+  width: number;
+  right: number;
+  opacity: number;
+  shadow: boolean;
+  sway: boolean;
+};
+
 export type PageMeta = {
   id: string;
   moduleId: string;
@@ -310,6 +321,7 @@ export type PageMeta = {
   todoTotal: number;
   todoDone: number;
   locked: boolean;
+  decoration?: PageDecoration | null;
   createdAt: string;
   updatedAt: string;
 };

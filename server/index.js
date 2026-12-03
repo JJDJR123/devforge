@@ -159,6 +159,7 @@ import {
   setSetting,
   updateModule,
   updatePageContent,
+  updatePageDecoration,
   updatePageMeta,
   updatePassword,
   updateSiteSettings,
@@ -228,6 +229,12 @@ const stripBlocks = (page) => {
   const { blocks, ...meta } = page;
   return meta;
 };
+
+const publicPageDecoration = (decoration) => (
+  decoration && typeof decoration === 'object'
+    ? { ...decoration, src: String(decoration.src || '').replaceAll('/api/assets/', '/api/public/assets/') }
+    : null
+);
 
 const publicAssetBlocks = (blocks) => {
   try {
@@ -928,7 +935,7 @@ app.get('/api/public/pages/:id', async (req, reply) => {
   const page = getPublicPage(req.params.id);
   if (!page) return fail(reply, 404, 'NOT_FOUND', '页面不存在或未公开。');
   return {
-    page: { ...page, blocks: publicAssetBlocks(page.blocks) },
+    page: { ...page, decoration: publicPageDecoration(page.decoration), blocks: publicAssetBlocks(page.blocks) },
     breadcrumb: getPublicPageBreadcrumb(page.id),
   };
 });
@@ -1225,6 +1232,29 @@ app.patch('/api/pages/:id', { preHandler: requireAuth }, async (req, reply) => {
     ...(body.title !== undefined ? { title: cleanTitle(body.title, '未命名页面') } : {}),
     ...(body.icon !== undefined ? { icon: cleanIcon(body.icon, '📄') } : {}),
   });
+  return { page: stripBlocks(page) };
+});
+
+app.patch('/api/pages/:id/decoration', { preHandler: requireAuth }, async (req, reply) => {
+  const existing = getPage(req.params.id);
+  if (!existing) return fail(reply, 404, 'NOT_FOUND', '页面不存在。');
+  const body = req.body || {};
+  const clamp = (value, min, max, fallback) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+  };
+  const src = typeof body.src === 'string' ? body.src.trim().slice(0, 1000) : '';
+  const decoration = {
+    enabled: body.enabled === true,
+    src: src.startsWith('/') || /^https?:\/\//i.test(src) ? src : '',
+    top: Math.round(clamp(body.top, 0, 600, 88)),
+    width: Math.round(clamp(body.width, 120, 600, 340)),
+    right: Math.round(clamp(body.right, 0, 200, 18)),
+    opacity: Math.round(clamp(body.opacity, 0.1, 1, 0.92) * 100) / 100,
+    shadow: body.shadow !== false,
+    sway: body.sway !== false,
+  };
+  const page = updatePageDecoration(req.params.id, decoration);
   return { page: stripBlocks(page) };
 });
 
@@ -1864,12 +1894,12 @@ function collectAssetUsage() {
   for (const module of listModules()) {
     addUsage(assetIdFromUrl(module.iconUrl), 'module', module.title);
   }
-  const pageRows = db.prepare('SELECT id, title, blocks FROM pages').all();
+  const pageRows = db.prepare('SELECT id, title, blocks, decoration FROM pages').all();
   const assetPattern = /\/api\/(?:public\/)?assets\/([0-9a-f-]{36})/gi;
   for (const row of pageRows) {
     let blocks = [];
     try { blocks = JSON.parse(row.blocks || '[]'); } catch { blocks = []; }
-    const raw = JSON.stringify(blocks);
+    const raw = JSON.stringify(blocks) + String(row.decoration || '');
     for (const match of raw.matchAll(assetPattern)) {
       addUsage(match[1], 'page', row.title);
     }

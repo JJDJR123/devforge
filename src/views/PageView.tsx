@@ -10,6 +10,7 @@ import {
   Download,
   FilePlus2,
   FileUp,
+  Flower2,
   Link2,
   Loader2,
   Lock,
@@ -27,6 +28,7 @@ import { DropdownMenu } from '../components/DropdownMenu';
 import { EmojiPicker } from '../components/EmojiPicker';
 import { BlockEditor, type SaveStatus } from '../components/BlockEditor';
 import { PageDecoration } from '../components/PageDecoration';
+import { PageDecorationDialog } from '../components/PageDecorationDialog';
 import { TypographyDialog } from '../components/TypographyDialog';
 import { WikiPreview } from '../components/WikiPreview';
 import { markdownToBlocks } from '../markdown';
@@ -66,6 +68,7 @@ export function PageView() {
   const [importing, setImporting] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
   const [typographyOpen, setTypographyOpen] = useState(false);
+  const [decorationOpen, setDecorationOpen] = useState(false);
   const [typographyUndo, setTypographyUndo] = useState<BlockRecord[] | null>(null);
   const importMode = useRef<'replace' | 'child'>('child');
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -525,7 +528,7 @@ export function PageView() {
 
   return (
     <article className="page-view">
-      <PageDecoration pageId={page.id} />
+      <PageDecoration decoration={page.decoration} />
       <div className="page-crumb">
         {breadcrumbModules.map((item) => (
           <span key={item.id} className="page-crumb-parent">
@@ -612,6 +615,9 @@ export function PageView() {
           <button type="button" className="btn btn-ghost btn-sm page-typography" onClick={() => setTypographyOpen(true)}>
             <WandSparkles size={15} /> 智能排版
           </button>
+          <button type="button" className="btn btn-ghost btn-sm page-decoration-trigger" onClick={() => setDecorationOpen(true)}>
+            <Flower2 size={15} /> 页面装饰
+          </button>
           <button type="button" className={`page-lock${page.locked ? ' is-locked' : ''}`} onClick={() => { void togglePageLock(); }}>
             {page.locked ? <Lock size={13} /> : <LockOpen size={13} />}
             {page.locked ? '已锁定' : '未锁定'}
@@ -674,6 +680,17 @@ export function PageView() {
           <button type="button" onClick={() => { void undoTypography(); }}>撤销本次排版</button>
         </div>
       ) : null}
+
+      <PageDecorationDialog
+        open={decorationOpen}
+        pageId={page.id}
+        value={page.decoration}
+        onClose={() => setDecorationOpen(false)}
+        onSaved={(savedPage) => {
+          setPage((current) => current ? { ...current, decoration: savedPage.decoration, updatedAt: savedPage.updatedAt } : current);
+          applyPageMeta(page.id, { decoration: savedPage.decoration, updatedAt: savedPage.updatedAt });
+        }}
+      />
 
       <TypographyDialog
         open={typographyOpen}

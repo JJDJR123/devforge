@@ -14,6 +14,7 @@ import type {
   Breadcrumb,
   MemberAsset,
   MemberKbDoc,
+  PageDecoration,
   ProjectItem,
   ChatMessage,
   Suggestion,
@@ -351,6 +352,12 @@ export const api = {
         body: { blocks, searchText },
       },
     ),
+
+  updatePageDecoration: (id: string, decoration: PageDecoration) =>
+    request<{ page: PageMeta }>(`/api/pages/${encodeURIComponent(id)}/decoration`, {
+      method: 'PATCH',
+      body: decoration,
+    }),
 
   setPageLock: (id: string, locked: boolean) =>
     request<{ page: PageMeta }>(`/api/pages/${encodeURIComponent(id)}/lock`, {

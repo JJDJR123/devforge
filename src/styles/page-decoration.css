@@ -5,9 +5,9 @@
 .page-decoration {
   position: absolute;
   top: var(--decoration-top, 88px);
-  right: 18px;
+  right: var(--decoration-right, 18px);
   z-index: 4;
-  width: clamp(180px, 22vw, 340px);
+  width: var(--decoration-width, 340px);
   opacity: var(--decoration-opacity, 0.92);
   pointer-events: none;
   transform-origin: 86% 0;
@@ -17,8 +17,11 @@
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 12px 20px rgba(62, 38, 26, 0.16));
   user-select: none;
+}
+
+.page-decoration.has-shadow img {
+  filter: drop-shadow(0 12px 20px rgba(62, 38, 26, 0.16));
 }
 
 .page-decoration.has-sway img {
