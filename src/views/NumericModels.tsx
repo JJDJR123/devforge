@@ -46,7 +46,7 @@ import {
 import '../styles/numeric-models.css';
 
 const LAST_KEY = 'planning.rpgModels.last';
-const ANCHOR_DOC = `/docs/${encodeURIComponent('数值模型锚定计算理论.md')}`;
+const ANCHOR_DOC = `/docs/${encodeURIComponent('数值理论-锚点.md')}`;
 const SLOTS: RpgSlot[] = ['helmet', 'armor', 'boots'];
 
 function defaultIds(model: RpgModel, classId: RpgClassId): Record<RpgSlot, string> {
