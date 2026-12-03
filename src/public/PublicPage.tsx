@@ -83,7 +83,7 @@ export function PublicPage({ data }: { data: PublicBootstrap }) {
 
   return (
     <article className="page-view public-page-view">
-      <PageDecoration decoration={page.decoration} />
+      <PageDecoration decoration={data.site.decoration} />
       <div className="page-crumb">
         {breadcrumbModules.map((item) => (
           <span key={item.id} className="page-crumb-parent">

@@ -14,33 +14,9 @@ type FeaturedModel = { pageId: string; href?: never; title: string; description:
 
 const FEATURED_MODELS: FeaturedModel[] = [
   {
-    pageId: '44254554-b2b2-46f2-9bb1-7a47a1fb580e',
-    title: '数值模型索引',
-    description: '五个模型的总入口',
-    icon: '⌘',
-  },
-  {
-    pageId: 'a45a1927-49b1-499f-b7ad-d01b043682bb',
-    title: '成长曲线',
-    description: '线性、指数、幂函数',
-    icon: '📈',
-  },
-  {
-    pageId: '69d5c932-0bf0-43f9-8695-00f1d2122ece',
-    title: '概率与保底',
-    description: '期望、硬保底、综合概率',
-    icon: '🎲',
-  },
-  {
-    pageId: '6d817b86-f9d2-4123-b664-d7a7035275f3',
-    title: '伤害公式',
-    description: '减法、乘法、除法',
-    icon: '⚔',
-  },
-  {
     href: '/planning/models',
-    title: 'RPG 文本模型',
-    description: '职业、装备、TTK',
+    title: 'RPG 模型',
+    description: '策划 · 数值策划',
     icon: '🧮',
   },
 ];

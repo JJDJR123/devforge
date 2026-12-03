@@ -159,7 +159,7 @@ import {
   setSetting,
   updateModule,
   updatePageContent,
-  updatePageDecoration,
+  updateSiteDecoration,
   updatePageMeta,
   updatePassword,
   updateSiteSettings,
@@ -1235,9 +1235,7 @@ app.patch('/api/pages/:id', { preHandler: requireAuth }, async (req, reply) => {
   return { page: stripBlocks(page) };
 });
 
-app.patch('/api/pages/:id/decoration', { preHandler: requireAuth }, async (req, reply) => {
-  const existing = getPage(req.params.id);
-  if (!existing) return fail(reply, 404, 'NOT_FOUND', '页面不存在。');
+app.patch('/api/settings/decoration', { preHandler: requireAuth }, async (req, reply) => {
   const body = req.body || {};
   const clamp = (value, min, max, fallback) => {
     const number = Number(value);
@@ -1247,15 +1245,15 @@ app.patch('/api/pages/:id/decoration', { preHandler: requireAuth }, async (req, 
   const decoration = {
     enabled: body.enabled === true,
     src: src.startsWith('/') || /^https?:\/\//i.test(src) ? src : '',
-    top: Math.round(clamp(body.top, 0, 600, 88)),
-    width: Math.round(clamp(body.width, 120, 600, 340)),
-    right: Math.round(clamp(body.right, 0, 200, 18)),
-    opacity: Math.round(clamp(body.opacity, 0.1, 1, 0.92) * 100) / 100,
+    top: Math.round(clamp(body.top, 0, 600, 16)),
+    width: Math.round(clamp(body.width, 120, 900, 600)),
+    right: Math.round(clamp(body.right, 0, 200, 0)),
+    opacity: Math.round(clamp(body.opacity, 0.1, 1, 0.54) * 100) / 100,
     shadow: body.shadow !== false,
     sway: body.sway !== false,
   };
-  const page = updatePageDecoration(req.params.id, decoration);
-  return { page: stripBlocks(page) };
+  const saved = updateSiteDecoration(decoration);
+  return { decoration: saved };
 });
 
 app.patch('/api/pages/:id/lock', { preHandler: requireAuth }, async (req, reply) => {
@@ -1866,6 +1864,7 @@ function publicAssetIds() {
     if (id) ids.add(id);
   };
   addUrl(getSiteSettings().logoUrl);
+  addUrl(getSiteSettings().decoration?.src);
   for (const module of listPublicModules()) addUrl(module.iconUrl);
   const publicPages = new Set(listPublicPageMeta().map((page) => page.id));
   if (publicPages.size) {
@@ -1891,6 +1890,7 @@ function collectAssetUsage() {
   };
 
   addUsage(assetIdFromUrl(getSiteSettings().logoUrl), 'site');
+  addUsage(assetIdFromUrl(getSiteSettings().decoration?.src), 'site');
   for (const module of listModules()) {
     addUsage(assetIdFromUrl(module.iconUrl), 'module', module.title);
   }

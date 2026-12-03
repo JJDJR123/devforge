@@ -283,6 +283,7 @@ export type SiteSettings = {
   visibility: SiteVisibility;
   sections: SiteSections;
   pageCopy: Record<PageCopyKey, PageCopy>;
+  decoration: PageDecoration;
   home: HomeSettings;
 };
 

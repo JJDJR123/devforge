@@ -353,8 +353,8 @@ export const api = {
       },
     ),
 
-  updatePageDecoration: (id: string, decoration: PageDecoration) =>
-    request<{ page: PageMeta }>(`/api/pages/${encodeURIComponent(id)}/decoration`, {
+  updateSiteDecoration: (decoration: PageDecoration) =>
+    request<{ decoration: PageDecoration }>('/api/settings/decoration', {
       method: 'PATCH',
       body: decoration,
     }),

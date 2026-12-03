@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Flower2, ImagePlus, Loader2, RotateCcw, X } from 'lucide-react';
 import { api } from '../api';
-import type { PageDecoration, PageMeta } from '../types';
+import type { PageDecoration } from '../types';
 import { useToast } from './Toast';
 import { getErrorMessage } from '../utils';
 import '../styles/page-decoration-dialog.css';
@@ -11,10 +11,10 @@ const BUILT_IN_PLUM = '/docs/decor/plum.png';
 const DEFAULT_DECORATION: PageDecoration = {
   enabled: false,
   src: '',
-  top: 88,
-  width: 340,
-  right: 18,
-  opacity: 0.92,
+  top: 16,
+  width: 600,
+  right: 0,
+  opacity: 0.54,
   shadow: true,
   sway: true,
 };
@@ -29,16 +29,14 @@ function normalize(value?: PageDecoration | null): PageDecoration {
 
 export function PageDecorationDialog({
   open,
-  pageId,
   value,
   onClose,
   onSaved,
 }: {
   open: boolean;
-  pageId: string;
   value?: PageDecoration | null;
   onClose: () => void;
-  onSaved: (page: PageMeta) => void;
+  onSaved: (decoration: PageDecoration) => void;
 }) {
   const { toast } = useToast();
   const [form, setForm] = useState<PageDecoration>(() => normalize(value));
@@ -95,9 +93,9 @@ export function PageDecorationDialog({
     }
     setSaving(true);
     try {
-      const result = await api.updatePageDecoration(pageId, form);
-      onSaved(result.page);
-      toast(form.enabled ? '页面装饰已保存。' : '页面装饰已关闭。', 'success');
+      const result = await api.updateSiteDecoration(form);
+      onSaved(result.decoration);
+      toast(form.enabled ? '全站装饰已保存。' : '全站装饰已关闭。', 'success');
       onClose();
     } catch (error) {
       toast(getErrorMessage(error), 'error');
@@ -112,9 +110,9 @@ export function PageDecorationDialog({
       <section className="page-decoration-dialog" role="dialog" aria-modal="true" aria-labelledby="page-decoration-title">
         <header className="page-decoration-head">
           <div>
-            <span className="eyebrow"><Flower2 size={12} /> DECOR / 页面装饰</span>
-            <h2 id="page-decoration-title">给这一页加一枝花</h2>
-            <p>装饰独立于正文，跟着页面滚动，不占正文宽度，也不能在编辑器里误删。</p>
+            <span className="eyebrow"><Flower2 size={12} /> DECOR / 全站装饰</span>
+            <h2 id="page-decoration-title">给全站页面加一枝花</h2>
+            <p>所有页面共用这一份装饰。修改后会同步到每篇内容页，不占正文宽度，也不会进入编辑器内容。</p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭">
             <X size={17} />
@@ -166,8 +164,8 @@ export function PageDecorationDialog({
                 onChange={(event) => update('enabled', event.target.checked)}
               />
               <span>
-                <strong>在这一页显示装饰</strong>
-                <em>关闭后图片会保留，下次打开再启用即可。</em>
+                <strong>在全部页面显示装饰</strong>
+                <em>关闭后配置会保留，下次打开再启用即可。</em>
               </span>
             </label>
 
@@ -196,7 +194,7 @@ export function PageDecorationDialog({
         </div>
 
         <footer className="page-decoration-foot">
-          <span>桌面端显示，窄屏自动隐藏；打印时不会出现。</span>
+          <span>全站共用一份配置；桌面端显示，窄屏自动隐藏，打印时不会出现。</span>
           <div>
             <button type="button" className="btn btn-ghost" onClick={onClose} disabled={saving}>取消</button>
             <button type="button" className="btn btn-primary" onClick={() => { void save(); }} disabled={saving}>

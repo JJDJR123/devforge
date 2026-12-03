@@ -1679,6 +1679,16 @@ const DEFAULT_SITE = {
     projects: false,
   },
   pageCopy: DEFAULT_PAGE_COPY,
+  decoration: {
+    enabled: true,
+    src: '/docs/decor/plum.png',
+    top: 16,
+    width: 600,
+    right: 0,
+    opacity: 0.54,
+    shadow: true,
+    sway: true,
+  },
   home: {
     featurePageIds: [],
     featuredModuleIds: [],
@@ -1718,6 +1728,10 @@ export function getSiteSettings() {
       ...(site.sections && typeof site.sections === 'object' ? site.sections : {}),
     },
     pageCopy,
+    decoration: {
+      ...DEFAULT_SITE.decoration,
+      ...(site.decoration && typeof site.decoration === 'object' ? site.decoration : {}),
+    },
     home: {
       ...DEFAULT_SITE.home,
       ...(site.home && typeof site.home === 'object' ? site.home : {}),
@@ -1728,6 +1742,12 @@ export function getSiteSettings() {
       moduleCopy: site.home?.moduleCopy && typeof site.home.moduleCopy === 'object' ? site.home.moduleCopy : {},
     },
   };
+}
+
+export function updateSiteDecoration(decoration) {
+  const stored = getSetting('site', {});
+  const site = stored && typeof stored === 'object' ? stored : {};
+  return setSetting('site', { ...site, decoration }).decoration;
 }
 
 export function updateSiteSettings(patch) {
@@ -1786,6 +1806,7 @@ export function updateSiteSettings(patch) {
       projects: typeof sections.projects === 'boolean' ? sections.projects : current.sections.projects,
     },
     pageCopy,
+    decoration: current.decoration,
     home: {
       featurePageIds: pageIds,
       featuredModuleIds: moduleIds,
@@ -1899,6 +1920,12 @@ export function getPublicBootstrap() {
       logoUrl: site.logoUrl.startsWith('/api/assets/')
         ? site.logoUrl.replace('/api/assets/', '/api/public/assets/')
         : site.logoUrl,
+      decoration: {
+        ...site.decoration,
+        src: site.decoration?.src?.startsWith('/api/assets/')
+          ? site.decoration.src.replace('/api/assets/', '/api/public/assets/')
+          : site.decoration?.src || '',
+      },
       home: {
         ...site.home,
         backgroundUrl: site.home?.backgroundUrl?.startsWith('/api/assets/')

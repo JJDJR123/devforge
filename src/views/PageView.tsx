@@ -528,7 +528,7 @@ export function PageView() {
 
   return (
     <article className="page-view">
-      <PageDecoration decoration={page.decoration} />
+      <PageDecoration decoration={data?.site.decoration} />
       <div className="page-crumb">
         {breadcrumbModules.map((item) => (
           <span key={item.id} className="page-crumb-parent">
@@ -660,13 +660,9 @@ export function PageView() {
 
       <PageDecorationDialog
         open={decorationOpen}
-        pageId={page.id}
-        value={page.decoration}
+        value={data?.site.decoration}
         onClose={() => setDecorationOpen(false)}
-        onSaved={(savedPage) => {
-          setPage((current) => current ? { ...current, decoration: savedPage.decoration, updatedAt: savedPage.updatedAt } : current);
-          applyPageMeta(page.id, { decoration: savedPage.decoration, updatedAt: savedPage.updatedAt });
-        }}
+        onSaved={() => { void refresh(); }}
       />
 
       <TypographyDialog
