@@ -41,7 +41,7 @@
 .rpg-models-head h1 em,
 .rpg-detail-head h1 em { color: var(--accent); font-style: normal; }
 .rpg-models-head p { max-width: 700px; color: var(--muted); font-size: 11px; line-height: 1.7; }
-.rpg-model-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+.rpg-model-actions, .rpg-detail-actions { display: flex; gap: 6px; flex: 0 0 auto; }
 .rpg-create-row { display: flex; gap: 6px; margin: 16px 0; padding: 12px; border: 1px dashed var(--line-strong); }
 .rpg-create-row input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 11px; }
 .rpg-model-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-top: 22px; }

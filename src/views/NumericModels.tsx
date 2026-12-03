@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Calculator,
+  FileText,
   ChevronRight,
   FlaskConical,
   Pause,
@@ -45,6 +46,7 @@ import {
 import '../styles/numeric-models.css';
 
 const LAST_KEY = 'planning.rpgModels.last';
+const ANCHOR_DOC = `/docs/${encodeURIComponent('数值模型锚定计算理论.md')}`;
 const SLOTS: RpgSlot[] = ['helmet', 'armor', 'boots'];
 
 function defaultIds(model: RpgModel, classId: RpgClassId): Record<RpgSlot, string> {
@@ -102,6 +104,7 @@ export function NumericModels() {
         </div>
         <div className="rpg-model-actions">
           <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={14} /> 新建 RPG 模型</button>
+          <a className="btn btn-ghost" href={ANCHOR_DOC} target="_blank" rel="noreferrer"><FileText size={14} /> 锚定理论</a>
           <button type="button" className="btn btn-ghost" onClick={() => navigate('/planning/numeric')}><Table2 size={14} /> Excel 实验台</button>
         </div>
       </header>
@@ -284,7 +287,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
           <span className="eyebrow">RPG MODEL / 数值试炼</span>
           <h1>{model.name}</h1>
         </div>
-        <button type="button" className="btn btn-ghost" onClick={() => navigate('/planning/numeric')}><Table2 size={13} /> Excel 实验台</button>
+        <div className="rpg-detail-actions"><a className="btn btn-ghost" href={ANCHOR_DOC} target="_blank" rel="noreferrer"><FileText size={13} /> 锚定理论</a><button type="button" className="btn btn-ghost" onClick={() => navigate('/planning/numeric')}><Table2 size={13} /> Excel 实验台</button></div>
       </header>
 
       <div className="rpg-workbench">
