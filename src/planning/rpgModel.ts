@@ -31,7 +31,9 @@ export type RpgEquipment = {
 };
 
 export type RpgModelConfig = {
-  fullSetBudget: number;
+  tierBudgets: Record<number, number>;
+  /** Legacy single budget; migrated to tierBudgets on load. */
+  fullSetBudget?: number;
   defenseCoefficient: number;
   jitter: number;
   maxRounds: number;
@@ -134,7 +136,7 @@ const DEFAULT_ARCHETYPES: RpgArchetype[] = [
 ];
 
 export const DEFAULT_CONFIG: RpgModelConfig = {
-  fullSetBudget: 0,
+  tierBudgets: { 1: 0, 2: 0, 3: 0 },
   defenseCoefficient: 1,
   jitter: 0.05,
   maxRounds: 200,
@@ -250,7 +252,8 @@ export function calculateItemStats(
 ): ItemStats {
   const character = model.classes.find((entry) => entry.id === item.classId);
   if (!character) throw new Error('职业不存在');
-  const budgets = splitSetBudget(model.config.fullSetBudget);
+  const setBudget = Number(model.config.tierBudgets?.[item.tier] ?? 0);
+  const budgets = splitSetBudget(setBudget);
   const total = budgets[item.slot];
   const classPart = total * 0.4;
   const slotPart = total * 0.36;
@@ -415,7 +418,7 @@ export function loadModels(): RpgModel[] {
     return parsed.map((model) => rebuildEquipment({
       ...createSeedModel(model.name || 'RPG 文本试炼'),
       ...model,
-      config: { ...DEFAULT_CONFIG, ...model.config },
+      config: { ...DEFAULT_CONFIG, ...model.config, tierBudgets: model.config?.tierBudgets || { 1: model.config?.fullSetBudget || 0, 2: model.config?.fullSetBudget || 0, 3: model.config?.fullSetBudget || 0 } },
       classes: model.classes?.length ? model.classes : DEFAULT_CLASSES,
       archetypes: model.archetypes?.length ? model.archetypes : DEFAULT_ARCHETYPES,
     }));

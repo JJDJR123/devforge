@@ -111,7 +111,7 @@ export function NumericModels() {
 
       <div className="rpg-model-grid">
         {models.map((model) => {
-          const budget = model.config.fullSetBudget;
+          const budgets = model.config.tierBudgets || {};
           return (
             <button type="button" className="rpg-model-card" key={model.id} onClick={() => openModel(model.id)}>
               <div className="rpg-model-card-top"><span><FlaskConical size={14} /> RPG / TEXT</span><em>{new Date(model.updatedAt).toLocaleDateString('zh-CN')}</em></div>
@@ -121,7 +121,7 @@ export function NumericModels() {
                 <span>{model.classes.length} 职业</span>
                 <span>{model.equipment.length} 装备</span>
                 <span>{model.archetypes.length} 怪物</span>
-                <span>预算 {budget}</span>
+                <span>预算 v1 {budgets[1] ?? 0} / v2 {budgets[2] ?? 0} / v3 {budgets[3] ?? 0}</span>
               </div>
               <div className="rpg-model-card-foot"><span>打开模型 <ChevronRight size={13} /></span><span className="rpg-model-dot" /></div>
             </button>
@@ -260,7 +260,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
           ))}
           <div className="rpg-build-actions"><button type="button" className="btn btn-primary" onClick={resetBattle}><RotateCcw size={13} /> 重置</button><button type="button" className="btn btn-ghost" onClick={() => { setTab('equipment'); document.querySelector('.rpg-table-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>查表 / 填入</button></div>
           {error ? <div className="rpg-error">{error}</div> : null}
-          {model.config.fullSetBudget === 0 ? <div className="rpg-warn">全套预算还是 0，装备不会提供属性。</div> : null}
+          {Object.values(model.config.tierBudgets || {}).every((value) => !value) ? <div className="rpg-warn">各级全套预算都是 0，装备不会提供属性。</div> : null}
           <div className="rpg-resolved">
             <span className="rpg-panel-kicker">CURRENT / 当前</span>
             {playerPreview ? <><strong>{playerPreview.name} · {battle?.monster.name}</strong><div className="rpg-stat-line"><span>HP {playerPreview.hp}/{playerPreview.maxHp}</span><span>DEF {playerPreview.def}</span><span>ATK {playerPreview.atk}</span></div></> : <p>填入装备 ID，点重置后生成一局。</p>}
@@ -270,7 +270,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
 
         <div className="rpg-main">
           <section className="rpg-config-strip">
-            <label><span>全套预算</span><input type="number" min={0} max={9999} value={model.config.fullSetBudget} onChange={(event) => updateConfig({ fullSetBudget: Math.max(0, Number(event.target.value) || 0) })} /></label>
+            {[1, 2, 3].map((tier) => <label key={tier}><span>v{tier} 全套预算</span><input type="number" min={0} max={9999} value={model.config.tierBudgets?.[tier] ?? 0} onChange={(event) => updateConfig({ tierBudgets: { ...model.config.tierBudgets, [tier]: Math.max(0, Number(event.target.value) || 0) } })} /></label>)}
             <label><span>防御系数 K</span><input type="number" min={0.2} max={5} step={0.1} value={model.config.defenseCoefficient} onChange={(event) => updateConfig({ defenseCoefficient: Math.min(5, Math.max(0.2, Number(event.target.value) || 1)) })} /></label>
             <label><span>自动播放</span><input type="range" min={500} max={3000} step={100} value={model.config.autoDelay} onChange={(event) => onChange({ ...model, config: { ...model.config, autoDelay: Number(event.target.value) }, updatedAt: new Date().toISOString() })} /><em>{(model.config.autoDelay / 1000).toFixed(1)}s</em></label>
             <label><span>怪物</span><select value={monsterId} onChange={(event) => { setMonsterId(event.target.value); setBattle(null); setPlaying(false); }}>{model.archetypes.map((archetype) => <option key={archetype.id} value={archetype.id}>{archetype.name}</option>)}</select></label>
