@@ -32,6 +32,7 @@ export type RpgEquipment = {
 
 export type RpgModelConfig = {
   tierBudgets: Record<number, number>;
+  monsterScales: Record<number, number>;
   /** Legacy single budget; migrated to tierBudgets on load. */
   fullSetBudget?: number;
   defenseCoefficient: number;
@@ -137,6 +138,7 @@ const DEFAULT_ARCHETYPES: RpgArchetype[] = [
 
 export const DEFAULT_CONFIG: RpgModelConfig = {
   tierBudgets: { 1: 0, 2: 0, 3: 0 },
+  monsterScales: { 1: 1, 2: 1, 3: 1 },
   defenseCoefficient: 1,
   jitter: 0.05,
   maxRounds: 200,
@@ -282,11 +284,12 @@ export function calculateItemStats(
   };
 }
 
-export function generateMonster(archetype: RpgArchetype, level: number): BattleSide & { archetypeId: string; level: number } {
+export function generateMonster(archetype: RpgArchetype, level: number, scale = 1): BattleSide & { archetypeId: string; level: number } {
   const l = Math.max(1, Math.floor(level));
-  const hp = Math.round(120 * (1 + 0.7 * (l - 1)) * archetype.hpFactor);
-  const def = Math.round(20 * (1 + 0.3 * (l - 1)) * archetype.defFactor);
-  const atk = Math.round(24 * (1 + 0.4 * (l - 1)) * archetype.atkFactor);
+  const factor = Math.max(0.1, Number(scale) || 1);
+  const hp = Math.round(120 * (1 + 0.7 * (l - 1)) * archetype.hpFactor * factor);
+  const def = Math.round(20 * (1 + 0.3 * (l - 1)) * archetype.defFactor * factor);
+  const atk = Math.round(24 * (1 + 0.4 * (l - 1)) * archetype.atkFactor * factor);
   return { name: `${archetype.name} v${l}`, hp, maxHp: hp, def, atk, archetypeId: archetype.id, level: l };
 }
 
@@ -382,7 +385,7 @@ export function runGuaranteeTest(model: RpgModel): { total: number; wins: number
             const stats = items.reduce((acc, item) => ({ hp: acc.hp + item!.hp, def: acc.def + item!.def, atk: acc.atk + item!.atk }), base);
             for (const archetype of model.archetypes) {
               total += 1;
-              const battle = runBattle(character.name, stats, generateMonster(archetype, tier), model.config.defenseCoefficient, model.config.maxRounds);
+              const battle = runBattle(character.name, stats, generateMonster(archetype, tier, model.config.monsterScales?.[tier] ?? 1), model.config.defenseCoefficient, model.config.maxRounds);
               if (battle.winner === 'player') wins += 1;
               else failures.push({ classId: character.id, tier, colors: picked, monster: `${archetype.name} v${tier}`, reason: battle.winner === 'timeout' ? '超过回合上限' : '玩家死亡' });
             }
@@ -396,6 +399,12 @@ export function runGuaranteeTest(model: RpgModel): { total: number; wins: number
 
 export function equipmentForClass(model: RpgModel, classId: RpgClassId): RpgEquipment[] {
   return model.equipment.filter((item) => item.classId === classId);
+}
+
+export function buildPlayerStats(model: RpgModel, character: RpgClass, items: ItemStats[]): { base: RpgStat; gear: RpgStat; total: RpgStat } {
+  const base = classBaseStats(character);
+  const gear = items.reduce((stats, item) => ({ hp: stats.hp + item.hp, def: stats.def + item.def, atk: stats.atk + item.atk }), { hp: 0, def: 0, atk: 0 });
+  return { base, gear, total: { hp: base.hp + gear.hp, def: base.def + gear.def, atk: base.atk + gear.atk } };
 }
 
 export function playerStats(model: RpgModel, character: RpgClass, items: ItemStats[]): RpgStat {
@@ -418,7 +427,7 @@ export function loadModels(): RpgModel[] {
     return parsed.map((model) => rebuildEquipment({
       ...createSeedModel(model.name || 'RPG 文本试炼'),
       ...model,
-      config: { ...DEFAULT_CONFIG, ...model.config, tierBudgets: model.config?.tierBudgets || { 1: model.config?.fullSetBudget || 0, 2: model.config?.fullSetBudget || 0, 3: model.config?.fullSetBudget || 0 } },
+      config: { ...DEFAULT_CONFIG, ...model.config, tierBudgets: model.config?.tierBudgets || { 1: model.config?.fullSetBudget || 0, 2: model.config?.fullSetBudget || 0, 3: model.config?.fullSetBudget || 0 }, monsterScales: model.config?.monsterScales || { 1: 1, 2: 1, 3: 1 } },
       classes: model.classes?.length ? model.classes : DEFAULT_CLASSES,
       archetypes: model.archetypes?.length ? model.archetypes : DEFAULT_ARCHETYPES,
     }));

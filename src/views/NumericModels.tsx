@@ -20,10 +20,10 @@ import {
   SLOT_NAMES,
   advanceBattle,
   calculateItemStats,
+  buildPlayerStats,
   classBaseStats,
   createBattle,
   createSeedModel,
-  equipmentForClass,
   generateMonster,
   loadModels,
   parseEquipmentId,
@@ -31,11 +31,13 @@ import {
   runGuaranteeTest,
   saveModels,
   type BattleState,
+  type ItemStats,
   type RpgClassId,
   type RpgColor,
   type RpgEquipment,
   type RpgModel,
   type RpgSlot,
+  type RpgStat,
 } from '../planning/rpgModel';
 import '../styles/numeric-models.css';
 
@@ -139,7 +141,9 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
   const [classId, setClassId] = useState<RpgClassId>(model.classes[0]?.id || 'warrior');
   const [ids, setIds] = useState<Record<RpgSlot, string>>(() => defaultIds(model, model.classes[0]?.id || 'warrior'));
   const [monsterId, setMonsterId] = useState(model.archetypes[0]?.id || 'assassin');
+  const [monsterLevel, setMonsterLevel] = useState(1);
   const [battle, setBattle] = useState<BattleState | null>(null);
+  const [buildInfo, setBuildInfo] = useState<{ base: RpgStat; gear: RpgStat; total: RpgStat; items: ItemStats[] } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'equipment' | 'classes' | 'monsters'>('equipment');
@@ -167,6 +171,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
   function updateConfig(patch: Partial<RpgModel['config']>) {
     onChange({ ...model, config: { ...model.config, ...patch }, updatedAt: new Date().toISOString() });
     setBattle(null);
+    setBuildInfo(null);
     setPlaying(false);
     setTest(null);
   }
@@ -175,6 +180,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     setClassId(next);
     setIds(defaultIds(model, next));
     setBattle(null);
+    setBuildInfo(null);
     setPlaying(false);
     setError('');
   }
@@ -182,6 +188,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
   function setItem(slot: RpgSlot, id: string) {
     setIds((current) => ({ ...current, [slot]: id }));
     setBattle(null);
+    setBuildInfo(null);
     setPlaying(false);
     setError('');
   }
@@ -203,13 +210,16 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     const build = resolveBuild();
     if ('error' in build) {
       setBattle(null);
+      setBuildInfo(null);
       setError(build.error || '装备配置不正确。');
       return;
     }
     setError('');
-    const stats = playerStats(model, character, build.items.map((item) => calculateItemStats(model, item, 'random')));
+    const itemStats = build.items.map((item) => calculateItemStats(model, item, 'random'));
+    const nextBuild = buildPlayerStats(model, character, itemStats);
     const archetype = model.archetypes.find((item) => item.id === monsterId) || model.archetypes[0];
-    setBattle(createBattle(character.name, stats, generateMonster(archetype, build.tier), model.config.defenseCoefficient, model.config.maxRounds));
+    setBuildInfo({ ...nextBuild, items: itemStats });
+    setBattle(createBattle(character.name, nextBuild.total, generateMonster(archetype, monsterLevel, model.config.monsterScales?.[monsterLevel] ?? 1), model.config.defenseCoefficient, model.config.maxRounds));
   }
 
   function nextTurn() {
@@ -223,10 +233,6 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     setPlaying((value) => !value);
   }
 
-  function fillItem(item: RpgEquipment) {
-    setItem(item.slot, item.id);
-  }
-
   function runTest() {
     setTesting(true);
     window.setTimeout(() => {
@@ -235,7 +241,6 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     }, 20);
   }
 
-  const classItems = equipmentForClass(model, classId);
   const selectedArchetype = model.archetypes.find((item) => item.id === monsterId) || model.archetypes[0];
   const playerPreview = battle?.player;
   const monsterPreview = battle?.monster;
@@ -258,12 +263,24 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
           {SLOTS.map((slot) => (
             <label className="rpg-field" key={slot}><span>{SLOT_NAMES[slot]} ID</span><input value={ids[slot]} onChange={(event) => setItem(slot, event.target.value)} spellCheck={false} placeholder="10-01-01-01-01" /></label>
           ))}
-          <div className="rpg-build-actions"><button type="button" className="btn btn-primary" onClick={resetBattle}><RotateCcw size={13} /> 重置</button><button type="button" className="btn btn-ghost" onClick={() => { setTab('equipment'); document.querySelector('.rpg-table-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>查表 / 填入</button></div>
+          <div className="rpg-build-actions"><button type="button" className="btn btn-primary" onClick={resetBattle}><RotateCcw size={13} /> 重置</button><button type="button" className="btn btn-ghost" onClick={() => { setTab('equipment'); document.querySelector('.rpg-table-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>查装备表</button></div>
           {error ? <div className="rpg-error">{error}</div> : null}
           {Object.values(model.config.tierBudgets || {}).every((value) => !value) ? <div className="rpg-warn">各级全套预算都是 0，装备不会提供属性。</div> : null}
           <div className="rpg-resolved">
             <span className="rpg-panel-kicker">CURRENT / 当前</span>
-            {playerPreview ? <><strong>{playerPreview.name} · {battle?.monster.name}</strong><div className="rpg-stat-line"><span>HP {playerPreview.hp}/{playerPreview.maxHp}</span><span>DEF {playerPreview.def}</span><span>ATK {playerPreview.atk}</span></div></> : <p>填入装备 ID，点重置后生成一局。</p>}
+            {buildInfo ? (
+              <>
+                <strong>{character.name} · {battle?.monster.name}</strong>
+                <div className="rpg-stat-line rpg-stat-bonus">
+                  <span>HP {buildInfo.total.hp}（+{buildInfo.gear.hp}）</span>
+                  <span>DEF {buildInfo.total.def}（+{buildInfo.gear.def}）</span>
+                  <span>ATK {buildInfo.total.atk}（+{buildInfo.gear.atk}）</span>
+                </div>
+                <div className="rpg-item-breakdown">
+                  {buildInfo.items.map((item) => <span key={item.id}>{SLOT_NAMES[item.slot]} · {item.hp}/{item.def}/{item.atk}</span>)}
+                </div>
+              </>
+            ) : <p>填入三件装备 ID，点重置后显示基础值与装备加成。</p>}
           </div>
           <label className="rpg-field rpg-notes"><span>模型笔记</span><textarea value={model.notes} rows={4} onChange={(event) => onChange({ ...model, notes: event.target.value, updatedAt: new Date().toISOString() })} placeholder="记录这组数值的目标和结论。" /></label>
         </aside>
@@ -273,12 +290,17 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
             {[1, 2, 3].map((tier) => <label key={tier}><span>v{tier} 全套预算</span><input type="number" min={0} max={9999} value={model.config.tierBudgets?.[tier] ?? 0} onChange={(event) => updateConfig({ tierBudgets: { ...model.config.tierBudgets, [tier]: Math.max(0, Number(event.target.value) || 0) } })} /></label>)}
             <label><span>防御系数 K</span><input type="number" min={0.2} max={5} step={0.1} value={model.config.defenseCoefficient} onChange={(event) => updateConfig({ defenseCoefficient: Math.min(5, Math.max(0.2, Number(event.target.value) || 1)) })} /></label>
             <label><span>自动播放</span><input type="range" min={500} max={3000} step={100} value={model.config.autoDelay} onChange={(event) => onChange({ ...model, config: { ...model.config, autoDelay: Number(event.target.value) }, updatedAt: new Date().toISOString() })} /><em>{(model.config.autoDelay / 1000).toFixed(1)}s</em></label>
-            <label><span>怪物</span><select value={monsterId} onChange={(event) => { setMonsterId(event.target.value); setBattle(null); setPlaying(false); }}>{model.archetypes.map((archetype) => <option key={archetype.id} value={archetype.id}>{archetype.name}</option>)}</select></label>
+            <label><span>怪物</span><select value={monsterId} onChange={(event) => { setMonsterId(event.target.value); setBattle(null); setBuildInfo(null); setPlaying(false); }}>{model.archetypes.map((archetype) => <option key={archetype.id} value={archetype.id}>{archetype.name}</option>)}</select></label>
           </section>
 
           <div className="rpg-formula-strip">
             <span>伤害公式</span><code>max(1, round(攻击 × 100 / (100 + 防御 × K)))</code>
             <em>K = {model.config.defenseCoefficient}</em>
+          </div>
+
+          <div className="rpg-monster-strip">
+            <label><span>怪物等级</span><select value={monsterLevel} onChange={(event) => { setMonsterLevel(Number(event.target.value)); setBattle(null); setBuildInfo(null); setPlaying(false); }}>{Array.from({ length: model.config.maxTier }, (_, i) => i + 1).map((tier) => <option key={tier} value={tier}>v{tier}</option>)}</select></label>
+            {[1, 2, 3].map((tier) => <label key={tier}><span>v{tier} 系数</span><input type="number" min={0.1} max={5} step={0.1} value={model.config.monsterScales?.[tier] ?? 1} onChange={(event) => { onChange({ ...model, config: { ...model.config, monsterScales: { ...model.config.monsterScales, [tier]: Math.min(5, Math.max(0.1, Number(event.target.value) || 1)) } }, updatedAt: new Date().toISOString() }); setBattle(null); setBuildInfo(null); setPlaying(false); }} /></label>)}
           </div>
 
           <section className="rpg-table-tabs">
@@ -289,8 +311,8 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
             </div>
             <div className="rpg-table-wrap">
               {tab === 'equipment' ? (
-                <table className="rpg-data-table"><thead><tr><th>ID</th><th>名称</th><th>等级</th><th>颜色</th><th>部位</th><th /></tr></thead><tbody>
-                  {classItems.map((item) => <tr key={item.id}><td className="rpg-mono">{item.id}</td><td>{item.name}</td><td>v{item.tier}</td><td>{COLOR_NAMES[item.color]}</td><td>{SLOT_NAMES[item.slot]}</td><td><button type="button" className="rpg-fill" onClick={() => fillItem(item)}>填入</button></td></tr>)}
+                <table className="rpg-data-table"><thead><tr><th>ID</th><th>名称</th><th>职业</th><th>等级</th><th>颜色</th><th>部位</th><th>HP</th><th>DEF</th><th>ATK</th></tr></thead><tbody>
+                  {model.equipment.map((item) => { const base = calculateItemStats(model, item, 'none'); return <tr key={item.id}><td className="rpg-mono">{item.id}</td><td>{item.name}</td><td>{model.classes.find((entry) => entry.id === item.classId)?.name || item.classId}</td><td>v{item.tier}</td><td>{COLOR_NAMES[item.color]}</td><td>{SLOT_NAMES[item.slot]}</td><td>{base.hp}</td><td>{base.def}</td><td>{base.atk}</td></tr>; })}
                 </tbody></table>
               ) : null}
               {tab === 'classes' ? (
@@ -300,7 +322,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
               ) : null}
               {tab === 'monsters' ? (
                 <table className="rpg-data-table"><thead><tr><th>怪物</th><th>等级</th><th>HP</th><th>DEF</th><th>ATK</th></tr></thead><tbody>
-                  {model.archetypes.flatMap((archetype) => Array.from({ length: model.config.maxTier }, (_, i) => { const monster = generateMonster(archetype, i + 1); return <tr key={monster.name}><td>{archetype.name}</td><td>v{i + 1}</td><td>{monster.hp}</td><td>{monster.def}</td><td>{monster.atk}</td></tr>; }))}
+                  {model.archetypes.flatMap((archetype) => Array.from({ length: model.config.maxTier }, (_, i) => { const monster = generateMonster(archetype, i + 1, model.config.monsterScales?.[i + 1] ?? 1); return <tr key={monster.name}><td>{archetype.name}</td><td>v{i + 1}</td><td>{monster.hp}</td><td>{monster.def}</td><td>{monster.atk}</td></tr>; }))}
                 </tbody></table>
               ) : null}
             </div>
@@ -324,7 +346,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
           </div>
         </div>
         <div className="rpg-combatants">
-          <Combatant side={playerPreview} label="玩家" color="player" />
+          <Combatant side={playerPreview} gear={buildInfo?.gear} label="玩家" color="player" />
           <span className="rpg-versus">VS</span>
           <Combatant side={monsterPreview} label="怪物" color="monster" />
         </div>
@@ -342,13 +364,13 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
   );
 }
 
-function Combatant({ side, label, color }: { side?: BattleState['player']; label: string; color: 'player' | 'monster' }) {
+function Combatant({ side, gear, label, color }: { side?: BattleState['player']; gear?: RpgStat; label: string; color: 'player' | 'monster' }) {
   return (
     <div className={`rpg-combatant is-${color}`}>
       <span>{label}</span>
       <strong>{side?.name || '—'}</strong>
       <div className="rpg-hp-line"><i style={{ width: `${side ? Math.max(0, (side.hp / side.maxHp) * 100) : 0}%` }} /></div>
-      <div className="rpg-stat-line">{side ? <><span>HP {side.hp}/{side.maxHp}</span><span>DEF {side.def}</span><span>ATK {side.atk}</span></> : <span>等待开始</span>}</div>
+      <div className="rpg-stat-line">{side ? <><span>HP {side.hp}/{side.maxHp}{gear ? `（+${gear.hp}）` : ''}</span><span>DEF {side.def}{gear ? `（+${gear.def}）` : ''}</span><span>ATK {side.atk}{gear ? `（+${gear.atk}）` : ''}</span></> : <span>等待开始</span>}</div>
     </div>
   );
 }
