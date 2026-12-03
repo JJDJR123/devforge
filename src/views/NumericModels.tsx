@@ -202,8 +202,6 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
       if (!item || item.classId !== classId) missing.push(ids[slot]);
       else valid.push(item);
     }
-    const tiers = new Set(valid.map((item) => item.tier));
-    if (tiers.size > 1) return { error: '已填入的装备必须同等级。' } as const;
     return { items: valid, missing } as const;
   }
 
@@ -223,12 +221,6 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     setPlaying(false);
     setTest(null);
     const build = resolveBuild();
-    if ('error' in build) {
-      setBattle(null);
-      setBuildInfo(null);
-      setError(build.error || '装备配置不正确。');
-      return;
-    }
     setError(build.missing.length ? `未找到 ${build.missing.join('、')}，对应装备属性按 0 计算。` : '');
     const itemStats = build.items.map((item) => calculateItemStats(model, item, 'random'));
     const nextBuild = buildPlayerStats(model, character, itemStats);
