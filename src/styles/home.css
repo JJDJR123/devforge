@@ -104,6 +104,10 @@
 .home-module-card strong { color: var(--text-soft); font-family: var(--serif); font-size: 17px; font-weight: 500; }
 .home-module-card > span:not(.home-module-icon) { margin-top: 3px; color: var(--faint); font-size: 8px; }
 .home-module-card em { margin-top: 10px; color: var(--muted); font-size: 8px; font-style: normal; }
+.home-module-card.is-model { border-style: dashed; background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+.home-module-card.is-model:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong)); }
+.home-module-card.is-model .home-module-icon { border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); }
+.home-model-badge { position: absolute; top: 12px; right: 12px; color: var(--accent); font-family: var(--mono); font-size: 6px; font-style: normal; letter-spacing: .1em; opacity: .65; }
 @keyframes home-modules-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
 /* Home settings dialog */

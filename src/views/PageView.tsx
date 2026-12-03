@@ -615,35 +615,10 @@ export function PageView() {
           <button type="button" className="btn btn-ghost btn-sm page-typography" onClick={() => setTypographyOpen(true)}>
             <WandSparkles size={15} /> 智能排版
           </button>
-          <button type="button" className="btn btn-ghost btn-sm page-decoration-trigger" onClick={() => setDecorationOpen(true)}>
-            <Flower2 size={15} /> 页面装饰
-          </button>
           <button type="button" className={`page-lock${page.locked ? ' is-locked' : ''}`} onClick={() => { void togglePageLock(); }}>
             {page.locked ? <Lock size={13} /> : <LockOpen size={13} />}
             {page.locked ? '已锁定' : '未锁定'}
           </button>
-          <DropdownMenu
-            trigger={(
-              <button type="button" className="btn btn-ghost btn-sm page-import" aria-label="导入 Markdown">
-                <FileUp size={15} /> 导入
-              </button>
-            )}
-            items={[
-              { label: importing ? '正在导入…' : '导入 Markdown（覆盖本页）', icon: FileUp, danger: true, onSelect: () => { if (!importing) { importMode.current = 'replace'; importInputRef.current?.click(); } } },
-              { label: importing ? '正在导入…' : '导入 Markdown（新建子页面）', icon: FileUp, onSelect: () => { if (!importing) { importMode.current = 'child'; importInputRef.current?.click(); } } },
-            ]}
-          />
-          <DropdownMenu
-            trigger={(
-              <button type="button" className="btn btn-ghost btn-sm page-add-child">
-                <FilePlus2 size={15} /> 新建页面
-              </button>
-            )}
-            items={[
-              { label: '同级页面（当前层级）', icon: FilePlus2, onSelect: () => { void addSiblingPage(); } },
-              { label: '子页面（缩进一层）', icon: FilePlus2, onSelect: () => { void addSubpage(); } },
-            ]}
-          />
           <input
             ref={importInputRef}
             type="file"
@@ -663,6 +638,8 @@ export function PageView() {
             items={[
               { label: importing ? '正在导入…' : '导入 Markdown（覆盖本页）', icon: FileUp, danger: true, onSelect: () => { if (!importing) { importMode.current = 'replace'; importInputRef.current?.click(); } } },
               { label: importing ? '正在导入…' : '导入 Markdown（新建子页面）', icon: FileUp, onSelect: () => { if (!importing) { importMode.current = 'child'; importInputRef.current?.click(); } } },
+              { label: '页面装饰', icon: Flower2, onSelect: () => setDecorationOpen(true) },
+              { label: '', separator: true, onSelect: () => undefined },
               { label: '导出 Markdown', icon: Download, onSelect: exportMarkdown },
               { label: '复制页面链接', icon: Copy, onSelect: () => { void copyLink(); } },
               { label: '新建同级页面', icon: FilePlus2, onSelect: () => { void addSiblingPage(); } },

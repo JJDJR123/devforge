@@ -3,7 +3,7 @@
 }
 
 .page-decoration {
-  position: absolute;
+  position: fixed;
   top: var(--decoration-top, 88px);
   right: var(--decoration-right, 18px);
   z-index: 4;
