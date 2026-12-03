@@ -5,12 +5,20 @@ export type RpgClassId = 'warrior' | 'mage' | 'tank';
 export type RpgColor = 'red' | 'green' | 'blue';
 export type RpgSlot = 'helmet' | 'armor' | 'boots';
 
+export type ClassCorrection = {
+  hp: number;
+  def: number;
+  atk: number;
+  damage: number;
+};
+
 export type RpgClass = {
   id: RpgClassId;
   name: string;
   code: string;
   weights: RpgStat;
   baseBudget: number;
+  corrections: ClassCorrection;
 };
 
 export type RpgArchetype = {
@@ -69,6 +77,7 @@ export type BattleSide = {
   maxHp: number;
   def: number;
   atk: number;
+  damageMultiplier?: number;
 };
 
 export type BattleEvent = {
@@ -125,9 +134,9 @@ export const COLOR_WEIGHTS: Record<RpgColor, RpgStat> = {
 };
 
 const DEFAULT_CLASSES: RpgClass[] = [
-  { id: 'warrior', name: '战士', code: '01', weights: { hp: 4, def: 3, atk: 3 }, baseBudget: 100 },
-  { id: 'mage', name: '法师', code: '02', weights: { hp: 3, def: 2, atk: 5 }, baseBudget: 100 },
-  { id: 'tank', name: '坦克', code: '03', weights: { hp: 6, def: 3, atk: 1 }, baseBudget: 100 },
+  { id: 'warrior', name: '战士', code: '01', weights: { hp: 4, def: 3, atk: 3 }, baseBudget: 100, corrections: { hp: 1, def: 1, atk: 1, damage: 1 } },
+  { id: 'mage', name: '法师', code: '02', weights: { hp: 3, def: 2, atk: 5 }, baseBudget: 100, corrections: { hp: 1, def: 0.95, atk: 1.2, damage: 1 } },
+  { id: 'tank', name: '坦克', code: '03', weights: { hp: 6, def: 3, atk: 1 }, baseBudget: 100, corrections: { hp: 1.5, def: 1.1, atk: 1, damage: 1.1 } },
 ];
 
 const DEFAULT_ARCHETYPES: RpgArchetype[] = [
@@ -303,9 +312,10 @@ export function createBattle(
   monster: ReturnType<typeof generateMonster>,
   coefficient: number,
   maxRounds: number,
+  damageMultiplier = 1,
 ): BattleState {
   return {
-    player: { name: playerName, hp: playerStats.hp, maxHp: playerStats.hp, def: playerStats.def, atk: playerStats.atk },
+    player: { name: playerName, hp: playerStats.hp, maxHp: playerStats.hp, def: playerStats.def, atk: playerStats.atk, damageMultiplier },
     monster: { name: monster.name, hp: monster.hp, maxHp: monster.maxHp, def: monster.def, atk: monster.atk },
     round: 1,
     log: [],
@@ -317,7 +327,7 @@ export function advanceBattle(state: BattleState, coefficient: number, maxRounds
   if (state.winner || state.round > maxRounds) {
     return state.winner ? state : { ...state, winner: 'timeout' };
   }
-  const playerDamage = damage(state.player.atk, state.monster.def, coefficient);
+  const playerDamage = damage(state.player.atk * (state.player.damageMultiplier ?? 1), state.monster.def, coefficient);
   const monsterAfter = Math.max(0, state.monster.hp - playerDamage);
   const log: BattleEvent[] = [{
     round: state.round,
@@ -349,8 +359,8 @@ export function advanceBattle(state: BattleState, coefficient: number, maxRounds
   };
 }
 
-export function runBattle(playerName: string, playerStats: RpgStat, monster: ReturnType<typeof generateMonster>, coefficient: number, maxRounds: number): BattleState {
-  let state = createBattle(playerName, playerStats, monster, coefficient, maxRounds);
+export function runBattle(playerName: string, playerStats: RpgStat, monster: ReturnType<typeof generateMonster>, coefficient: number, maxRounds: number, damageMultiplier = 1): BattleState {
+  let state = createBattle(playerName, playerStats, monster, coefficient, maxRounds, damageMultiplier);
   for (let index = 0; index < maxRounds + 2 && !state.winner; index += 1) {
     state = advanceBattle(state, coefficient, maxRounds);
   }
@@ -382,10 +392,12 @@ export function runGuaranteeTest(model: RpgModel): { total: number; wins: number
               return item ? calculateItemStats(model, item, 'worst') : null;
             });
             if (items.some((item) => !item)) continue;
-            const stats = items.reduce((acc, item) => ({ hp: acc.hp + item!.hp, def: acc.def + item!.def, atk: acc.atk + item!.atk }), base);
+            const gear = items.reduce((acc, item) => ({ hp: acc.hp + item!.hp, def: acc.def + item!.def, atk: acc.atk + item!.atk }), { hp: 0, def: 0, atk: 0 });
+            const corrections = character.corrections || { hp: 1, def: 1, atk: 1, damage: 1 };
+            const stats = { hp: Math.round((base.hp + gear.hp) * corrections.hp), def: Math.round((base.def + gear.def) * corrections.def), atk: Math.round((base.atk + gear.atk) * corrections.atk) };
             for (const archetype of model.archetypes) {
               total += 1;
-              const battle = runBattle(character.name, stats, generateMonster(archetype, tier, model.config.monsterScales?.[tier] ?? 1), model.config.defenseCoefficient, model.config.maxRounds);
+              const battle = runBattle(character.name, stats, generateMonster(archetype, tier, model.config.monsterScales?.[tier] ?? 1), model.config.defenseCoefficient, model.config.maxRounds, corrections.damage);
               if (battle.winner === 'player') wins += 1;
               else failures.push({ classId: character.id, tier, colors: picked, monster: `${archetype.name} v${tier}`, reason: battle.winner === 'timeout' ? '超过回合上限' : '玩家死亡' });
             }
@@ -401,10 +413,14 @@ export function equipmentForClass(model: RpgModel, classId: RpgClassId): RpgEqui
   return model.equipment.filter((item) => item.classId === classId);
 }
 
-export function buildPlayerStats(model: RpgModel, character: RpgClass, items: ItemStats[]): { base: RpgStat; gear: RpgStat; total: RpgStat } {
-  const base = classBaseStats(character);
-  const gear = items.reduce((stats, item) => ({ hp: stats.hp + item.hp, def: stats.def + item.def, atk: stats.atk + item.atk }), { hp: 0, def: 0, atk: 0 });
-  return { base, gear, total: { hp: base.hp + gear.hp, def: base.def + gear.def, atk: base.atk + gear.atk } };
+export function buildPlayerStats(model: RpgModel, character: RpgClass, items: ItemStats[]): { base: RpgStat; gear: RpgStat; total: RpgStat; corrections: ClassCorrection } {
+  const baseRaw = classBaseStats(character);
+  const gearRaw = items.reduce((stats, item) => ({ hp: stats.hp + item.hp, def: stats.def + item.def, atk: stats.atk + item.atk }), { hp: 0, def: 0, atk: 0 });
+  const corrections = character.corrections || { hp: 1, def: 1, atk: 1, damage: 1 };
+  const correct = (value: number, multiplier: number) => Math.max(1, Math.round(value * multiplier));
+  const base = { hp: correct(baseRaw.hp, corrections.hp), def: correct(baseRaw.def, corrections.def), atk: correct(baseRaw.atk, corrections.atk) };
+  const gear = { hp: correct(gearRaw.hp, corrections.hp), def: correct(gearRaw.def, corrections.def), atk: correct(gearRaw.atk, corrections.atk) };
+  return { base, gear, total: { hp: base.hp + gear.hp, def: base.def + gear.def, atk: base.atk + gear.atk }, corrections };
 }
 
 export function playerStats(model: RpgModel, character: RpgClass, items: ItemStats[]): RpgStat {
@@ -428,7 +444,13 @@ export function loadModels(): RpgModel[] {
       ...createSeedModel(model.name || 'RPG 文本试炼'),
       ...model,
       config: { ...DEFAULT_CONFIG, ...model.config, tierBudgets: model.config?.tierBudgets || { 1: model.config?.fullSetBudget || 0, 2: model.config?.fullSetBudget || 0, 3: model.config?.fullSetBudget || 0 }, monsterScales: model.config?.monsterScales || { 1: 1, 2: 1, 3: 1 } },
-      classes: model.classes?.length ? model.classes : DEFAULT_CLASSES,
+      classes: (model.classes?.length ? model.classes : DEFAULT_CLASSES).map((entry) => ({
+        ...entry,
+        corrections: {
+          ...(DEFAULT_CLASSES.find((item) => item.id === entry.id)?.corrections || { hp: 1, def: 1, atk: 1, damage: 1 }),
+          ...(entry.corrections || {}),
+        },
+      })),
       archetypes: model.archetypes?.length ? model.archetypes : DEFAULT_ARCHETYPES,
     }));
   } catch {

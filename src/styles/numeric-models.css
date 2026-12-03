@@ -99,6 +99,8 @@
 .rpg-monster-strip input { width: 62px; height: 25px; padding: 0 5px; border: 1px solid var(--line); background: var(--surface); color: var(--text-soft); font: 9px var(--font-mono); }
 .rpg-monster-strip select { width: 76px; font-family: var(--font-body); }
 .rpg-stat-bonus span { color: var(--text-soft); }
+.rpg-correction-line { margin-top: 6px; color: var(--accent); font-family: var(--font-mono); font-size: 7px; line-height: 1.5; }
+.rpg-correction-input { width: 48px; height: 24px; padding: 0 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-soft); font: 9px var(--font-mono); text-align: right; }
 .rpg-item-breakdown { display: flex; flex-wrap: wrap; gap: 3px 7px; margin-top: 7px; color: var(--faint); font-family: var(--font-mono); font-size: 7px; }
 .rpg-data-table th:nth-last-child(-n+3),
 .rpg-data-table td:nth-last-child(-n+3) { text-align: right; font-family: var(--font-mono); }
@@ -113,6 +115,8 @@
 .rpg-data-table td { padding: 5px 8px; border-top: 1px solid var(--line); color: var(--text-soft); }
 .rpg-data-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .rpg-mono { color: var(--muted); font-family: var(--font-mono); font-size: 8px; }
+.rpg-class-table th:nth-last-child(-n+4),
+.rpg-class-table td:nth-last-child(-n+4) { text-align: right; }
 .rpg-fill { padding: 2px 5px; border: 1px solid var(--line-strong); color: var(--accent); font-size: 8px; }
 .rpg-fill:hover { border-color: var(--accent); }
 
@@ -153,10 +157,22 @@
 .rpg-winner.is-timeout { color: #9a6a1b; border-color: #9a6a1b; }
 .rpg-arena-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 9px; color: var(--faint); font-size: 8px; }
 
+/* Rules below the battle */
+.rpg-formula-notes { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.rpg-formula-notes-head h2 { margin: 6px 0 12px; color: var(--text); font-family: var(--font-display); font-size: 24px; font-weight: 500; }
+.rpg-formula-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.rpg-formula-grid article { padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.rpg-formula-grid h3 { margin: 0 0 6px; color: var(--text-soft); font-family: var(--font-display); font-size: 16px; font-weight: 500; }
+.rpg-formula-grid p { margin: 0 0 6px; color: var(--muted); font-size: 8px; line-height: 1.65; }
+.rpg-formula-grid code { display: block; margin-top: 4px; color: var(--accent); font: 8px/1.65 var(--font-mono); word-break: break-word; }
+
 @media (max-width: 1050px) {
   .rpg-workbench { grid-template-columns: 270px minmax(0,1fr); }
   .rpg-config-strip { grid-template-columns: 1fr 1fr; }
   .rpg-config-strip label:nth-child(5) { grid-column: span 2; }
+}
+@media (max-width: 1050px) {
+  .rpg-formula-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (max-width: 760px) {
   .rpg-models, .rpg-model-detail { padding: 22px 14px 48px; }
@@ -175,4 +191,5 @@
   .rpg-log-line { grid-template-columns: 40px minmax(0,1fr); }
   .rpg-log-line > em { display: none; }
   .rpg-guarantee { align-items: flex-start; }
+  .rpg-formula-grid { grid-template-columns: 1fr; }
 }

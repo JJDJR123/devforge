@@ -31,6 +31,7 @@ import {
   runGuaranteeTest,
   saveModels,
   type BattleState,
+  type ClassCorrection,
   type ItemStats,
   type RpgClassId,
   type RpgColor,
@@ -143,7 +144,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
   const [monsterId, setMonsterId] = useState(model.archetypes[0]?.id || 'assassin');
   const [monsterLevel, setMonsterLevel] = useState(1);
   const [battle, setBattle] = useState<BattleState | null>(null);
-  const [buildInfo, setBuildInfo] = useState<{ base: RpgStat; gear: RpgStat; total: RpgStat; items: ItemStats[]; missing: string[] } | null>(null);
+  const [buildInfo, setBuildInfo] = useState<{ base: RpgStat; gear: RpgStat; total: RpgStat; corrections: ClassCorrection; items: ItemStats[]; missing: string[] } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'equipment' | 'classes' | 'monsters'>('equipment');
@@ -206,6 +207,18 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     return { items: valid, missing } as const;
   }
 
+  function updateCorrection(classIdToEdit: RpgClassId, key: keyof ClassCorrection, value: number) {
+    onChange({
+      ...model,
+      classes: model.classes.map((entry) => entry.id === classIdToEdit ? { ...entry, corrections: { ...(entry.corrections || { hp: 1, def: 1, atk: 1, damage: 1 }), [key]: Math.max(0.1, Math.min(5, Number(value) || 1)) } } : entry),
+      updatedAt: new Date().toISOString(),
+    });
+    setBattle(null);
+    setBuildInfo(null);
+    setPlaying(false);
+    setTest(null);
+  }
+
   function resetBattle() {
     setPlaying(false);
     setTest(null);
@@ -221,7 +234,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     const nextBuild = buildPlayerStats(model, character, itemStats);
     const archetype = model.archetypes.find((item) => item.id === monsterId) || model.archetypes[0];
     setBuildInfo({ ...nextBuild, items: itemStats, missing: build.missing });
-    setBattle(createBattle(character.name, nextBuild.total, generateMonster(archetype, monsterLevel, model.config.monsterScales?.[monsterLevel] ?? 1), model.config.defenseCoefficient, model.config.maxRounds));
+    setBattle(createBattle(character.name, nextBuild.total, generateMonster(archetype, monsterLevel, model.config.monsterScales?.[monsterLevel] ?? 1), model.config.defenseCoefficient, model.config.maxRounds, nextBuild.corrections.damage));
   }
 
   function nextTurn() {
@@ -278,6 +291,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
                   <span>DEF {buildInfo.total.def}（+{buildInfo.gear.def}）</span>
                   <span>ATK {buildInfo.total.atk}（+{buildInfo.gear.atk}）</span>
                 </div>
+                <div className="rpg-correction-line">职业补正：HP×{buildInfo.corrections.hp} / DEF×{buildInfo.corrections.def} / ATK×{buildInfo.corrections.atk} / 伤害×{buildInfo.corrections.damage}</div>
                 <div className="rpg-item-breakdown">
                   {buildInfo.items.map((item) => <span key={item.id}>{SLOT_NAMES[item.slot]} · {item.hp}/{item.def}/{item.atk}</span>)}
                   {buildInfo.missing.map((id) => <span className="rpg-missing-item" key={id}>{id} · 0/0/0</span>)}
@@ -319,8 +333,8 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
                 </tbody></table>
               ) : null}
               {tab === 'classes' ? (
-                <table className="rpg-data-table"><thead><tr><th>职业</th><th>权重</th><th>基础 HP</th><th>基础 DEF</th><th>基础 ATK</th></tr></thead><tbody>
-                  {model.classes.map((entry) => { const base = classBaseStats(entry); return <tr key={entry.id}><td>{entry.name}</td><td>{entry.weights.hp} : {entry.weights.def} : {entry.weights.atk}</td><td>{base.hp}</td><td>{base.def}</td><td>{base.atk}</td></tr>; })}
+                <table className="rpg-data-table rpg-class-table"><thead><tr><th>职业</th><th>权重</th><th>基础 HP</th><th>基础 DEF</th><th>基础 ATK</th><th>HP 补正</th><th>DEF 补正</th><th>ATK 补正</th><th>伤害补正</th></tr></thead><tbody>
+                  {model.classes.map((entry) => { const base = classBaseStats(entry); const correction = entry.corrections || { hp: 1, def: 1, atk: 1, damage: 1 }; return <tr key={entry.id}><td>{entry.name}</td><td>{entry.weights.hp} : {entry.weights.def} : {entry.weights.atk}</td><td>{base.hp}</td><td>{base.def}</td><td>{base.atk}</td>{(['hp','def','atk','damage'] as const).map((key) => <td key={key}><input className="rpg-correction-input" type="number" min={0.1} max={5} step={0.05} value={correction[key]} onChange={(event) => updateCorrection(entry.id, key, Number(event.target.value))} /></td>)}</tr>; })}
                 </tbody></table>
               ) : null}
               {tab === 'monsters' ? (
@@ -361,7 +375,19 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
           )) : <p className="rpg-log-empty">战斗已准备，点「下一回合」或「自动播放」。</p> : <p className="rpg-log-empty">还没有战斗。填入 ID 后点重置。</p>}
           {battle?.winner ? <div className={`rpg-winner is-${battle.winner}`}>{battle.winner === 'player' ? '玩家胜利' : battle.winner === 'timeout' ? '超过 200 回合' : '玩家失败'}</div> : null}
         </div>
-        <div className="rpg-arena-foot"><span>当前怪物：{selectedArchetype.name} · 等级随装备等级</span><span>200 回合上限 · 玩家先手</span></div>
+        <div className="rpg-arena-foot"><span>当前怪物：{selectedArchetype.name} · 等级 {monsterLevel}</span><span>200 回合上限 · 玩家先手</span></div>
+      </section>
+
+      <section className="rpg-formula-notes">
+        <div className="rpg-formula-notes-head"><span className="rpg-panel-kicker">RULES / 公式与规则</span><h2>这一局是怎么算出来的</h2></div>
+        <div className="rpg-formula-grid">
+          <article><h3>装备预算</h3><p>全套预算按 v1 / v2 / v3 分别设置，三件平均分；余数按最大余数法，平局护甲 → 头盔 → 鞋子。</p><code>每件 = 全套预算 / 3</code></article>
+          <article><h3>单件分配</h3><p>职业 40%，装备 60%。装备内部再分：部位 60%、颜色 40%。</p><code>职业 40% + 部位 36% + 颜色 24%</code><p>颜色：红 6:2:2 / 绿 2:6:2 / 蓝 2:2:6。</p></article>
+          <article><h3>职业补正</h3><p>在基础 + 装备总值上应用；伤害补正是最终伤害倍率。</p><code>HP ×{character.corrections?.hp ?? 1} / DEF ×{character.corrections?.def ?? 1} / ATK ×{character.corrections?.atk ?? 1} / 伤害 ×{character.corrections?.damage ?? 1}</code></article>
+          <article><h3>伤害公式</h3><p>当前防御系数 K = {model.config.defenseCoefficient}。</p><code>max(1, round(攻击 × 100 / (100 + 防御 × K)))</code><p>玩家的伤害补正再乘在攻击上。</p></article>
+          <article><h3>怪物生成</h3><p>怪物按等级生成，再乘 v1/v2/v3 系数。</p><code>HP = 120 × (1 + 0.7(L-1)) × 类型 × 系数</code><p>DEF = 20 × (1 + 0.3(L-1)) × 类型 × 系数<br />ATK = 24 × (1 + 0.4(L-1)) × 类型 × 系数</p></article>
+          <article><h3>必过条件</h3><p>全职业、27 种颜色组合、同等级怪物、最坏 5% 抖动，200 回合内玩家胜利。</p><code>玩家先手 · 200 回合上限</code></article>
+        </div>
       </section>
     </section>
   );
