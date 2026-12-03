@@ -1,0 +1,354 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Calculator,
+  ChevronRight,
+  FlaskConical,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  SkipForward,
+  Table2,
+} from 'lucide-react';
+import {
+  COLOR_CODES,
+  COLOR_NAMES,
+  SLOT_CODES,
+  SLOT_NAMES,
+  advanceBattle,
+  calculateItemStats,
+  classBaseStats,
+  createBattle,
+  createSeedModel,
+  equipmentForClass,
+  generateMonster,
+  loadModels,
+  parseEquipmentId,
+  playerStats,
+  runGuaranteeTest,
+  saveModels,
+  type BattleState,
+  type RpgClassId,
+  type RpgColor,
+  type RpgEquipment,
+  type RpgModel,
+  type RpgSlot,
+} from '../planning/rpgModel';
+import '../styles/numeric-models.css';
+
+const LAST_KEY = 'planning.rpgModels.last';
+const SLOTS: RpgSlot[] = ['helmet', 'armor', 'boots'];
+
+function defaultIds(model: RpgModel, classId: RpgClassId): Record<RpgSlot, string> {
+  return {
+    helmet: `10-01-01-01-${model.classes.find((item) => item.id === classId)?.code || '01'}`,
+    armor: `10-01-01-02-${model.classes.find((item) => item.id === classId)?.code || '01'}`,
+    boots: `10-01-01-03-${model.classes.find((item) => item.id === classId)?.code || '01'}`,
+  };
+}
+
+export function NumericModels() {
+  const navigate = useNavigate();
+  const [models, setModels] = useState<RpgModel[]>(() => loadModels());
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    const last = localStorage.getItem(LAST_KEY);
+    return last || null;
+  });
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const selected = models.find((model) => model.id === selectedId) || null;
+
+  useEffect(() => {
+    saveModels(models);
+  }, [models]);
+
+  function openModel(id: string) {
+    setSelectedId(id);
+    localStorage.setItem(LAST_KEY, id);
+  }
+
+  function updateModel(next: RpgModel) {
+    setModels((current) => current.map((model) => model.id === next.id ? next : model));
+  }
+
+  function createModel() {
+    const model = createSeedModel(newName.trim() || `RPG 模型 ${models.length + 1}`);
+    setModels((current) => [...current, model]);
+    setNewName('');
+    setCreating(false);
+    openModel(model.id);
+  }
+
+  if (selected) {
+    return <RpgModelDetail model={selected} onBack={() => setSelectedId(null)} onChange={updateModel} />;
+  }
+
+  return (
+    <section className="rpg-models">
+      <header className="rpg-models-head">
+        <button type="button" className="rpg-back" onClick={() => navigate('/planning')}><ArrowLeft size={13} /> 策划工作台</button>
+        <div>
+          <span className="eyebrow"><Calculator size={12} /> NUMERIC MODELS / 数值模型</span>
+          <h1>选择一个模型，<em>开始试算。</em></h1>
+          <p>小模型不依赖 Excel。每个模型有自己的一套职业、怪物、装备和规则；Excel 只作为后续导入导出。</p>
+        </div>
+        <div className="rpg-model-actions">
+          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={14} /> 新建 RPG 模型</button>
+          <button type="button" className="btn btn-ghost" onClick={() => navigate('/planning/numeric')}><Table2 size={14} /> Excel 实验台</button>
+        </div>
+      </header>
+
+      {creating ? (
+        <div className="rpg-create-row">
+          <input autoFocus value={newName} maxLength={40} placeholder="模型名称，例如：横板跳跃战斗" onChange={(event) => setNewName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') createModel(); if (event.key === 'Escape') setCreating(false); }} />
+          <button type="button" className="btn btn-primary" onClick={createModel}>创建</button>
+          <button type="button" className="btn btn-ghost" onClick={() => setCreating(false)}>取消</button>
+        </div>
+      ) : null}
+
+      <div className="rpg-model-grid">
+        {models.map((model) => {
+          const budget = model.config.fullSetBudget;
+          return (
+            <button type="button" className="rpg-model-card" key={model.id} onClick={() => openModel(model.id)}>
+              <div className="rpg-model-card-top"><span><FlaskConical size={14} /> RPG / TEXT</span><em>{new Date(model.updatedAt).toLocaleDateString('zh-CN')}</em></div>
+              <h2>{model.name}</h2>
+              <p>{model.notes || '职业、装备、怪物和战斗规则都保存在这个模型里。'}</p>
+              <div className="rpg-model-meta">
+                <span>{model.classes.length} 职业</span>
+                <span>{model.equipment.length} 装备</span>
+                <span>{model.archetypes.length} 怪物</span>
+                <span>预算 {budget}</span>
+              </div>
+              <div className="rpg-model-card-foot"><span>打开模型 <ChevronRight size={13} /></span><span className="rpg-model-dot" /></div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rpg-models-note"><ShieldCheck size={14} /><span>数据先保存在当前浏览器。模型列表、新建和数据编辑都不需要上传 Excel。</span></div>
+    </section>
+  );
+}
+
+function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: () => void; onChange: (model: RpgModel) => void }) {
+  const navigate = useNavigate();
+  const [classId, setClassId] = useState<RpgClassId>(model.classes[0]?.id || 'warrior');
+  const [ids, setIds] = useState<Record<RpgSlot, string>>(() => defaultIds(model, model.classes[0]?.id || 'warrior'));
+  const [monsterId, setMonsterId] = useState(model.archetypes[0]?.id || 'assassin');
+  const [battle, setBattle] = useState<BattleState | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState<'equipment' | 'classes' | 'monsters'>('equipment');
+  const [test, setTest] = useState<ReturnType<typeof runGuaranteeTest> | null>(null);
+  const [testing, setTesting] = useState(false);
+  const logRef = useRef<HTMLDivElement>(null);
+  const character = model.classes.find((item) => item.id === classId) || model.classes[0];
+  const itemsById = useMemo(() => new Map(model.equipment.map((item) => [item.id, item])), [model.equipment]);
+
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
+  }, [battle?.log.length]);
+
+  useEffect(() => {
+    if (!playing || !battle || battle.winner) {
+      if (battle?.winner) setPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setBattle((current) => current ? advanceBattle(current, model.config.defenseCoefficient, model.config.maxRounds) : current);
+    }, model.config.autoDelay);
+    return () => window.clearTimeout(timer);
+  }, [playing, battle, model.config.autoDelay, model.config.defenseCoefficient, model.config.maxRounds]);
+
+  function updateConfig(patch: Partial<RpgModel['config']>) {
+    onChange({ ...model, config: { ...model.config, ...patch }, updatedAt: new Date().toISOString() });
+    setBattle(null);
+    setPlaying(false);
+    setTest(null);
+  }
+
+  function setClass(next: RpgClassId) {
+    setClassId(next);
+    setIds(defaultIds(model, next));
+    setBattle(null);
+    setPlaying(false);
+    setError('');
+  }
+
+  function setItem(slot: RpgSlot, id: string) {
+    setIds((current) => ({ ...current, [slot]: id }));
+    setBattle(null);
+    setPlaying(false);
+    setError('');
+  }
+
+  function resolveBuild() {
+    const parsed = SLOTS.map((slot) => parseEquipmentId(ids[slot]));
+    if (parsed.some((value) => !value)) return { error: '装备 ID 格式不对，应为 10-等级-颜色-部位-职业。' } as const;
+    if (parsed.some((value) => value!.classId !== classId)) return { error: '装备职业和当前角色不一致。' } as const;
+    const tiers = new Set(parsed.map((value) => value!.tier));
+    if (tiers.size > 1) return { error: '三件装备必须同等级。' } as const;
+    const items = SLOTS.map((slot) => itemsById.get(ids[slot]));
+    if (items.some((item) => !item)) return { error: '查不到这个装备 ID，请先查表。' } as const;
+    return { items: items as RpgEquipment[], tier: parsed[0]!.tier } as const;
+  }
+
+  function resetBattle() {
+    setPlaying(false);
+    setTest(null);
+    const build = resolveBuild();
+    if ('error' in build) {
+      setBattle(null);
+      setError(build.error || '装备配置不正确。');
+      return;
+    }
+    setError('');
+    const stats = playerStats(model, character, build.items.map((item) => calculateItemStats(model, item, 'random')));
+    const archetype = model.archetypes.find((item) => item.id === monsterId) || model.archetypes[0];
+    setBattle(createBattle(character.name, stats, generateMonster(archetype, build.tier), model.config.defenseCoefficient, model.config.maxRounds));
+  }
+
+  function nextTurn() {
+    if (!battle) { resetBattle(); return; }
+    if (battle.winner) return;
+    setBattle(advanceBattle(battle, model.config.defenseCoefficient, model.config.maxRounds));
+  }
+
+  function togglePlay() {
+    if (!battle || battle.winner) { resetBattle(); setPlaying(true); return; }
+    setPlaying((value) => !value);
+  }
+
+  function fillItem(item: RpgEquipment) {
+    setItem(item.slot, item.id);
+  }
+
+  function runTest() {
+    setTesting(true);
+    window.setTimeout(() => {
+      setTest(runGuaranteeTest(model));
+      setTesting(false);
+    }, 20);
+  }
+
+  const classItems = equipmentForClass(model, classId);
+  const selectedArchetype = model.archetypes.find((item) => item.id === monsterId) || model.archetypes[0];
+  const playerPreview = battle?.player;
+  const monsterPreview = battle?.monster;
+
+  return (
+    <section className="rpg-model-detail">
+      <header className="rpg-detail-head">
+        <button type="button" className="rpg-back" onClick={onBack}><ArrowLeft size={13} /> 模型列表</button>
+        <div>
+          <span className="eyebrow">RPG MODEL / 数值试炼</span>
+          <h1>{model.name}</h1>
+        </div>
+        <button type="button" className="btn btn-ghost" onClick={() => navigate('/planning/numeric')}><Table2 size={13} /> Excel 实验台</button>
+      </header>
+
+      <div className="rpg-workbench">
+        <aside className="rpg-build-panel">
+          <div className="rpg-panel-kicker">BUILD / 配装</div>
+          <label className="rpg-field"><span>职业</span><select value={classId} onChange={(event) => setClass(event.target.value as RpgClassId)}>{model.classes.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
+          {SLOTS.map((slot) => (
+            <label className="rpg-field" key={slot}><span>{SLOT_NAMES[slot]} ID</span><input value={ids[slot]} onChange={(event) => setItem(slot, event.target.value)} spellCheck={false} placeholder="10-01-01-01-01" /></label>
+          ))}
+          <div className="rpg-build-actions"><button type="button" className="btn btn-primary" onClick={resetBattle}><RotateCcw size={13} /> 重置</button><button type="button" className="btn btn-ghost" onClick={() => { setTab('equipment'); document.querySelector('.rpg-table-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>查表 / 填入</button></div>
+          {error ? <div className="rpg-error">{error}</div> : null}
+          {model.config.fullSetBudget === 0 ? <div className="rpg-warn">全套预算还是 0，装备不会提供属性。</div> : null}
+          <div className="rpg-resolved">
+            <span className="rpg-panel-kicker">CURRENT / 当前</span>
+            {playerPreview ? <><strong>{playerPreview.name} · {battle?.monster.name}</strong><div className="rpg-stat-line"><span>HP {playerPreview.hp}/{playerPreview.maxHp}</span><span>DEF {playerPreview.def}</span><span>ATK {playerPreview.atk}</span></div></> : <p>填入装备 ID，点重置后生成一局。</p>}
+          </div>
+          <label className="rpg-field rpg-notes"><span>模型笔记</span><textarea value={model.notes} rows={4} onChange={(event) => onChange({ ...model, notes: event.target.value, updatedAt: new Date().toISOString() })} placeholder="记录这组数值的目标和结论。" /></label>
+        </aside>
+
+        <div className="rpg-main">
+          <section className="rpg-config-strip">
+            <label><span>全套预算</span><input type="number" min={0} max={9999} value={model.config.fullSetBudget} onChange={(event) => updateConfig({ fullSetBudget: Math.max(0, Number(event.target.value) || 0) })} /></label>
+            <label><span>防御系数 K</span><input type="number" min={0.2} max={5} step={0.1} value={model.config.defenseCoefficient} onChange={(event) => updateConfig({ defenseCoefficient: Math.min(5, Math.max(0.2, Number(event.target.value) || 1)) })} /></label>
+            <label><span>自动播放</span><input type="range" min={500} max={3000} step={100} value={model.config.autoDelay} onChange={(event) => onChange({ ...model, config: { ...model.config, autoDelay: Number(event.target.value) }, updatedAt: new Date().toISOString() })} /><em>{(model.config.autoDelay / 1000).toFixed(1)}s</em></label>
+            <label><span>怪物</span><select value={monsterId} onChange={(event) => { setMonsterId(event.target.value); setBattle(null); setPlaying(false); }}>{model.archetypes.map((archetype) => <option key={archetype.id} value={archetype.id}>{archetype.name}</option>)}</select></label>
+          </section>
+
+          <div className="rpg-formula-strip">
+            <span>伤害公式</span><code>max(1, round(攻击 × 100 / (100 + 防御 × K)))</code>
+            <em>K = {model.config.defenseCoefficient}</em>
+          </div>
+
+          <section className="rpg-table-tabs">
+            <div className="rpg-tabs">
+              <button type="button" className={tab === 'equipment' ? 'is-active' : ''} onClick={() => setTab('equipment')}><Table2 size={13} /> 装备表</button>
+              <button type="button" className={tab === 'classes' ? 'is-active' : ''} onClick={() => setTab('classes')}><FlaskConical size={13} /> 职业</button>
+              <button type="button" className={tab === 'monsters' ? 'is-active' : ''} onClick={() => setTab('monsters')}><ShieldCheck size={13} /> 怪物</button>
+            </div>
+            <div className="rpg-table-wrap">
+              {tab === 'equipment' ? (
+                <table className="rpg-data-table"><thead><tr><th>ID</th><th>名称</th><th>等级</th><th>颜色</th><th>部位</th><th /></tr></thead><tbody>
+                  {classItems.map((item) => <tr key={item.id}><td className="rpg-mono">{item.id}</td><td>{item.name}</td><td>v{item.tier}</td><td>{COLOR_NAMES[item.color]}</td><td>{SLOT_NAMES[item.slot]}</td><td><button type="button" className="rpg-fill" onClick={() => fillItem(item)}>填入</button></td></tr>)}
+                </tbody></table>
+              ) : null}
+              {tab === 'classes' ? (
+                <table className="rpg-data-table"><thead><tr><th>职业</th><th>权重</th><th>基础 HP</th><th>基础 DEF</th><th>基础 ATK</th></tr></thead><tbody>
+                  {model.classes.map((entry) => { const base = classBaseStats(entry); return <tr key={entry.id}><td>{entry.name}</td><td>{entry.weights.hp} : {entry.weights.def} : {entry.weights.atk}</td><td>{base.hp}</td><td>{base.def}</td><td>{base.atk}</td></tr>; })}
+                </tbody></table>
+              ) : null}
+              {tab === 'monsters' ? (
+                <table className="rpg-data-table"><thead><tr><th>怪物</th><th>等级</th><th>HP</th><th>DEF</th><th>ATK</th></tr></thead><tbody>
+                  {model.archetypes.flatMap((archetype) => Array.from({ length: model.config.maxTier }, (_, i) => { const monster = generateMonster(archetype, i + 1); return <tr key={monster.name}><td>{archetype.name}</td><td>v{i + 1}</td><td>{monster.hp}</td><td>{monster.def}</td><td>{monster.atk}</td></tr>; }))}
+                </tbody></table>
+              ) : null}
+            </div>
+          </section>
+
+          <section className="rpg-guarantee">
+            <div><span className="rpg-panel-kicker">BALANCE / 必过检查</span><p>全职业 × 27 种颜色组合 × 同等级怪物 × 最坏 5% 抖动，200 回合内胜利。</p></div>
+            <button type="button" className="btn btn-ghost" onClick={runTest} disabled={testing}>{testing ? '测试中…' : '跑必过测试'}</button>
+            {test ? <div className={`rpg-test-result${test.failures.length ? ' is-bad' : ' is-good'}`}><strong>{test.wins}/{test.total} 通过</strong>{test.failures.slice(0, 2).map((failure) => <span key={`${failure.classId}-${failure.tier}-${failure.monster}`}>{failure.classId} v{failure.tier} · {failure.monster} · {failure.reason}</span>)}</div> : null}
+          </section>
+        </div>
+      </div>
+
+      <section className="rpg-arena">
+        <div className="rpg-arena-head">
+          <div><span className="rpg-panel-kicker">TEXT BATTLE / 纯文本战斗</span><h2>{playerPreview ? `${playerPreview.name} vs ${battle?.monster.name}` : '等待配装'}</h2><p>先左栏填 ID，再点重置。自动播放只在战斗开始后生效。</p></div>
+          <div className="rpg-arena-actions">
+            <button type="button" className="btn btn-primary" onClick={togglePlay}>{playing ? <Pause size={13} /> : <Play size={13} />}{playing ? '暂停' : '自动播放'}</button>
+            <button type="button" className="btn btn-ghost" onClick={nextTurn}><SkipForward size={13} /> 下一回合</button>
+            <button type="button" className="btn btn-ghost" onClick={resetBattle}><RotateCcw size={13} /> 重置</button>
+          </div>
+        </div>
+        <div className="rpg-combatants">
+          <Combatant side={playerPreview} label="玩家" color="player" />
+          <span className="rpg-versus">VS</span>
+          <Combatant side={monsterPreview} label="怪物" color="monster" />
+        </div>
+        <div className="rpg-log" ref={logRef}>
+          {battle ? battle.log.length ? battle.log.map((event, index) => (
+            <div className={`rpg-log-line${event.actor === 'monster' ? ' is-monster' : ''}`} key={`${event.round}-${event.actor}-${index}`}>
+              <span>第 {event.round} 回合</span><p>{event.text}</p><em>目标 HP {event.targetHp}</em>
+            </div>
+          )) : <p className="rpg-log-empty">战斗已准备，点「下一回合」或「自动播放」。</p> : <p className="rpg-log-empty">还没有战斗。填入 ID 后点重置。</p>}
+          {battle?.winner ? <div className={`rpg-winner is-${battle.winner}`}>{battle.winner === 'player' ? '玩家胜利' : battle.winner === 'timeout' ? '超过 200 回合' : '玩家失败'}</div> : null}
+        </div>
+        <div className="rpg-arena-foot"><span>当前怪物：{selectedArchetype.name} · 等级随装备等级</span><span>200 回合上限 · 玩家先手</span></div>
+      </section>
+    </section>
+  );
+}
+
+function Combatant({ side, label, color }: { side?: BattleState['player']; label: string; color: 'player' | 'monster' }) {
+  return (
+    <div className={`rpg-combatant is-${color}`}>
+      <span>{label}</span>
+      <strong>{side?.name || '—'}</strong>
+      <div className="rpg-hp-line"><i style={{ width: `${side ? Math.max(0, (side.hp / side.maxHp) * 100) : 0}%` }} /></div>
+      <div className="rpg-stat-line">{side ? <><span>HP {side.hp}/{side.maxHp}</span><span>DEF {side.def}</span><span>ATK {side.atk}</span></> : <span>等待开始</span>}</div>
+    </div>
+  );
+}

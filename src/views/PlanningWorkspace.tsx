@@ -22,8 +22,8 @@ const tools = [
     title: '数值策划',
     icon: Calculator,
     eyebrow: 'NUMERIC',
-    description: '上传 xlsx，在本地场景里改参数、看公式重算和趋势。原始工作簿保持只读。',
-    status: '本地实验台',
+    description: '新建 RPG 文本模型，或上传 xlsx 在本地场景里改参数、看公式重算和趋势。',
+    status: '模型 + 实验台',
   },
   {
     id: 'system',
@@ -69,8 +69,8 @@ export function PlanningWorkspace({ guest }: { guest: boolean }) {
             {guest ? <LockKeyhole size={13} /> : <BookOpenCheck size={13} />}
             {guest ? '游客可浏览' : '已登录 · 可使用'}
           </span>
-          <strong>{guest ? '先看看工作台怎么组织' : '本地数值实验台已就位'}</strong>
-          <span>{guest ? '游客可以预览；登录后本地草稿会自动保存。' : '数值表可直接上传，修改只进入本地草稿。'}</span>
+          <strong>{guest ? '先看看工作台怎么组织' : '本地数值模型已就位'}</strong>
+          <span>{guest ? '游客可以预览；登录后模型和草稿会保存在当前浏览器。' : '新建 RPG 模型直接试算，Excel 工作簿仍可上传实验。'}</span>
         </div>
       </header>
 
@@ -89,8 +89,8 @@ export function PlanningWorkspace({ guest }: { guest: boolean }) {
               <div className="planning-card-foot">
                 <span><FlaskConical size={12} /> 基准 / 场景 / 对比</span>
                 {tool.id === 'numeric' ? (
-                  <button type="button" className="planning-card-open" onClick={() => navigate('/planning/numeric')}>
-                    打开 <ArrowUpRight size={13} />
+                  <button type="button" className="planning-card-open" onClick={() => navigate('/planning/models')}>
+                    打开模型 <ArrowUpRight size={13} />
                   </button>
                 ) : (
                   <span className="planning-card-state">
