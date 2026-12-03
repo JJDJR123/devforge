@@ -115,6 +115,8 @@
 .home-settings-block-head h3 { margin: 0; font-family: var(--serif); font-size: 18px; font-weight: 500; }
 .home-settings-block-head p { max-width: 480px; margin: 4px 0 0; color: var(--faint); font-size: 9px; line-height: 1.55; }
 .home-settings-block-head > span { color: var(--faint); font-family: var(--mono); font-size: 9px; }
+.home-settings-title-field { display: grid; grid-template-columns: 64px minmax(0,1fr); align-items: center; gap: 8px; margin: 0 0 9px; color: var(--muted); font-size: 9px; }
+.home-settings-title-field input { height: 30px; padding: 0 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text-soft); font-size: 10px; }
 .home-settings-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; max-height: 220px; overflow-y: auto; padding-right: 3px; }
 .home-settings-check { display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 .home-settings-check:hover { border-color: var(--line-strong); }

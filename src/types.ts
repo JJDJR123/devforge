@@ -270,6 +270,7 @@ export type HomeSettings = {
     zoom: number;
   };
   moduleSpeed: number;
+  modulesTitle: string;
 };
 
 export type SiteSettings = {

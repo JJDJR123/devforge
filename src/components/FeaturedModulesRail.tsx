@@ -46,7 +46,7 @@ export function FeaturedModulesRail({ modules, pages, home }: Props) {
   return (
     <section className="home-modules-section">
       <div className="home-section-head">
-        <h2>精选模块</h2>
+        <h2>{home.modulesTitle || '精选模块'}</h2>
         <span>{ordered.length >= 5 ? '缓慢移动 · 悬停暂停' : '模块不足 5 个 · 保持静止'}</span>
       </div>
       <div className={`home-modules-viewport${ordered.length >= 5 ? ' is-moving' : ''}`}>

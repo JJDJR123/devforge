@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, LayoutPanelTop, Loader2, PencilLine, X } from 'lucide-react';
+import { Check, Loader2, PencilLine, X } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../state/AppContext';
@@ -7,7 +7,6 @@ import { useToast } from '../components/Toast';
 import { getErrorMessage } from '../utils';
 import { DEFAULT_PAGE_COPY, pageCopyKeyForPath, pageCopyOf } from '../pageCopy';
 import type { PageCopy } from '../types';
-import { HomeSettingsDialog } from './HomeSettingsDialog';
 import '../styles/page-copy.css';
 
 export function PageCopyEditor() {
@@ -19,7 +18,7 @@ export function PageCopyEditor() {
   const [draft, setDraft] = useState<PageCopy | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [homeOpen, setHomeOpen] = useState(false);
+  const [modulesTitle, setModulesTitle] = useState('精选模块');
 
   useEffect(() => {
     setOpen(false);
@@ -32,6 +31,7 @@ export function PageCopyEditor() {
 
   function openEditor() {
     setDraft(current);
+    setModulesTitle(data!.site.home?.modulesTitle || '精选模块');
     setSaved(false);
     setOpen(true);
   }
@@ -49,6 +49,7 @@ export function PageCopyEditor() {
           ...(data!.site.pageCopy || {}),
           [pageKey]: { title: draft.title.trim() || fallback.title, description: draft.description.trim() || fallback.description },
         },
+        home: { ...data!.site.home, modulesTitle: modulesTitle.trim() || '精选模块' },
       });
       await refresh();
       setSaved(true);
@@ -75,7 +76,7 @@ export function PageCopyEditor() {
               <div>
                 <span className="eyebrow">PAGE COPY / 本页文案</span>
                 <h2>{current.title}</h2>
-                <p>只改当前页面的标题和说明，保存后立即生效。</p>
+                <p>改当前页面的标题、说明，以及首页精选模块标题；保存后立即生效。</p>
               </div>
               <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="关闭">
                 <X size={17} />
@@ -96,11 +97,11 @@ export function PageCopyEditor() {
             {key === 'dashboard' ? (
               <div className="page-copy-home-panel">
                 <span>HOME / 首页专属</span>
-                <strong>精选模块与作品卡片</strong>
-                <p>本页文案只改标题和说明。卡片页面、精选模块、模块文案、背景和移动速度在首页设置里。</p>
-                <button type="button" className="btn btn-ghost" onClick={() => { setOpen(false); setHomeOpen(true); }}>
-                  <LayoutPanelTop size={13} /> 打开首页设置
-                </button>
+                <label className="field page-copy-home-title">
+                  <span className="field-label">精选模块标题</span>
+                  <input value={modulesTitle} maxLength={20} placeholder="精选模块" onChange={(event) => setModulesTitle(event.target.value)} />
+                </label>
+                <p>这四个字会直接出现在首页蓝框区上方。卡片页面、模块选择、背景和速度仍在右上角「首页设置」。</p>
               </div>
             ) : null}
 
@@ -128,7 +129,6 @@ export function PageCopyEditor() {
           </section>
         </>
       ) : null}
-      {homeOpen ? <HomeSettingsDialog onClose={() => setHomeOpen(false)} /> : null}
     </>
   );
 }

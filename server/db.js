@@ -1660,6 +1660,7 @@ const DEFAULT_SITE = {
     backgroundUrl: '',
     backgroundCrop: { x: 50, y: 50, zoom: 1 },
     moduleSpeed: 42,
+    modulesTitle: '精选模块',
   },
 };
 
@@ -1768,6 +1769,7 @@ export function updateSiteSettings(patch) {
         zoom: Number.isFinite(Number(homeInput.backgroundCrop?.zoom)) ? Math.max(1, Math.min(3, Number(homeInput.backgroundCrop.zoom))) : current.home.backgroundCrop.zoom,
       },
       moduleSpeed: Number.isFinite(Number(homeInput.moduleSpeed)) ? Math.max(8, Math.min(180, Number(homeInput.moduleSpeed))) : current.home.moduleSpeed,
+      modulesTitle: typeof homeInput.modulesTitle === 'string' ? homeInput.modulesTitle.trim().slice(0, 20) || '精选模块' : current.home.modulesTitle,
     },
   };
   if (!next.name) next.name = DEFAULT_SITE.name;

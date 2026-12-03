@@ -122,6 +122,7 @@ export function HomeSettingsDialog({ onClose }: { onClose: () => void }) {
 
           <section className="home-settings-block">
             <div className="home-settings-block-head"><div><h3>精选模块</h3><p>选择要出现在首页的模块，可修改标题和说明；少于 5 个时不会自动移动。</p></div><span>{draft.featuredModuleIds.length} 个</span></div>
+            <label className="home-settings-title-field"><span>区块标题</span><input value={draft.modulesTitle || ''} maxLength={20} placeholder="精选模块" onChange={(event) => setDraft((current) => ({ ...current, modulesTitle: event.target.value }))} /></label>
             <div className="home-settings-list">
               {modules.map((module) => (
                 <label key={module.id} className="home-settings-check">
