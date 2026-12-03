@@ -26,6 +26,7 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { DropdownMenu } from '../components/DropdownMenu';
 import { EmojiPicker } from '../components/EmojiPicker';
 import { BlockEditor, type SaveStatus } from '../components/BlockEditor';
+import { PageDecoration } from '../components/PageDecoration';
 import { TypographyDialog } from '../components/TypographyDialog';
 import { WikiPreview } from '../components/WikiPreview';
 import { markdownToBlocks } from '../markdown';
@@ -524,6 +525,7 @@ export function PageView() {
 
   return (
     <article className="page-view">
+      <PageDecoration pageId={page.id} />
       <div className="page-crumb">
         {breadcrumbModules.map((item) => (
           <span key={item.id} className="page-crumb-parent">
