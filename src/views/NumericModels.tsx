@@ -21,10 +21,12 @@ import {
   advanceBattle,
   calculateItemStats,
   buildPlayerStats,
+  budgetForTier,
   classBaseStats,
   createBattle,
   createSeedModel,
   generateMonster,
+  forecastBattle,
   loadModels,
   parseEquipmentId,
   playerStats,
@@ -114,7 +116,7 @@ export function NumericModels() {
 
       <div className="rpg-model-grid">
         {models.map((model) => {
-          const budgets = model.config.tierBudgets || {};
+          const budgets = { 1: budgetForTier(model, 1), 2: budgetForTier(model, 2), 3: budgetForTier(model, 3) };
           return (
             <button type="button" className="rpg-model-card" key={model.id} onClick={() => openModel(model.id)}>
               <div className="rpg-model-card-top"><span><FlaskConical size={14} /> RPG / TEXT</span><em>{new Date(model.updatedAt).toLocaleDateString('zh-CN')}</em></div>
@@ -144,7 +146,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
   const [monsterId, setMonsterId] = useState(model.archetypes[0]?.id || 'assassin');
   const [monsterLevel, setMonsterLevel] = useState(1);
   const [battle, setBattle] = useState<BattleState | null>(null);
-  const [buildInfo, setBuildInfo] = useState<{ base: RpgStat; gear: RpgStat; total: RpgStat; corrections: ClassCorrection; items: ItemStats[]; missing: string[] } | null>(null);
+  const [buildInfo, setBuildInfo] = useState<{ base: RpgStat; gear: RpgStat; total: RpgStat; corrections: ClassCorrection; items: ItemStats[]; missing: string[]; forecast: ReturnType<typeof forecastBattle>; monster: ReturnType<typeof generateMonster> } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'equipment' | 'classes' | 'monsters'>('equipment');
@@ -205,6 +207,26 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     return { items: valid, missing } as const;
   }
 
+  function updateBudgetConfig(patch: Partial<Pick<RpgModel['config'], 'baseSetBudget'>> & { multipliers?: Record<number, number> }) {
+    const base = Math.max(0, Number(patch.baseSetBudget ?? model.config.baseSetBudget ?? 300));
+    const multipliers = patch.multipliers || model.config.tierBudgetMultipliers || { 1: 1, 2: 1.5, 3: 2 };
+    const next = {
+      ...model,
+      config: {
+        ...model.config,
+        baseSetBudget: base,
+        tierBudgetMultipliers: multipliers,
+        tierBudgets: { 1: Math.round(base * (multipliers[1] ?? 1)), 2: Math.round(base * (multipliers[2] ?? 1.5)), 3: Math.round(base * (multipliers[3] ?? 2)) },
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    onChange(next);
+    setBattle(null);
+    setBuildInfo(null);
+    setPlaying(false);
+    setTest(null);
+  }
+
   function updateCorrection(classIdToEdit: RpgClassId, key: keyof ClassCorrection, value: number) {
     onChange({
       ...model,
@@ -225,8 +247,10 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     const itemStats = build.items.map((item) => calculateItemStats(model, item, 'random'));
     const nextBuild = buildPlayerStats(model, character, itemStats);
     const archetype = model.archetypes.find((item) => item.id === monsterId) || model.archetypes[0];
-    setBuildInfo({ ...nextBuild, items: itemStats, missing: build.missing });
-    setBattle(createBattle(character.name, nextBuild.total, generateMonster(archetype, monsterLevel, model.config.monsterScales?.[monsterLevel] ?? 1), model.config.defenseCoefficient, model.config.maxRounds, nextBuild.corrections.damage));
+    const monster = generateMonster(archetype, monsterLevel, model.config.monsterScales?.[monsterLevel] ?? 1);
+    const forecast = forecastBattle(nextBuild.total, monster, model.config.defenseCoefficient, nextBuild.corrections.damage);
+    setBuildInfo({ ...nextBuild, items: itemStats, missing: build.missing, forecast, monster });
+    setBattle(createBattle(character.name, nextBuild.total, monster, model.config.defenseCoefficient, model.config.maxRounds, nextBuild.corrections.damage));
   }
 
   function nextTurn() {
@@ -272,7 +296,6 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
           ))}
           <div className="rpg-build-actions"><button type="button" className="btn btn-primary" onClick={resetBattle}><RotateCcw size={13} /> 重置</button><button type="button" className="btn btn-ghost" onClick={() => { setTab('equipment'); document.querySelector('.rpg-table-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>查装备表</button></div>
           {error ? <div className="rpg-error">{error}</div> : null}
-          {Object.values(model.config.tierBudgets || {}).every((value) => !value) ? <div className="rpg-warn">各级全套预算都是 0，装备不会提供属性。</div> : null}
           <div className="rpg-resolved">
             <span className="rpg-panel-kicker">CURRENT / 当前</span>
             {buildInfo ? (
@@ -296,7 +319,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
 
         <div className="rpg-main">
           <section className="rpg-config-strip">
-            {[1, 2, 3].map((tier) => <label key={tier}><span>v{tier} 全套预算</span><input type="number" min={0} max={9999} value={model.config.tierBudgets?.[tier] ?? 0} onChange={(event) => updateConfig({ tierBudgets: { ...model.config.tierBudgets, [tier]: Math.max(0, Number(event.target.value) || 0) } })} /></label>)}
+            <div className="rpg-budget-summary">基础 {model.config.baseSetBudget ?? 300} · v1 {budgetForTier(model, 1)} / v2 {budgetForTier(model, 2)} / v3 {budgetForTier(model, 3)}</div>
             <label><span>防御系数 K</span><input type="number" min={0.2} max={5} step={0.1} value={model.config.defenseCoefficient} onChange={(event) => updateConfig({ defenseCoefficient: Math.min(5, Math.max(0.2, Number(event.target.value) || 1)) })} /></label>
             <label><span>自动播放</span><input type="range" min={500} max={3000} step={100} value={model.config.autoDelay} onChange={(event) => onChange({ ...model, config: { ...model.config, autoDelay: Number(event.target.value) }, updatedAt: new Date().toISOString() })} /><em>{(model.config.autoDelay / 1000).toFixed(1)}s</em></label>
             <label><span>怪物</span><select value={monsterId} onChange={(event) => { setMonsterId(event.target.value); setBattle(null); setBuildInfo(null); setPlaying(false); }}>{model.archetypes.map((archetype) => <option key={archetype.id} value={archetype.id}>{archetype.name}</option>)}</select></label>
@@ -305,6 +328,12 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
           <div className="rpg-formula-strip">
             <span>伤害公式</span><code>max(1, round(攻击 × 100 / (100 + 防御 × K)))</code>
             <em>K = {model.config.defenseCoefficient}</em>
+          </div>
+
+          <div className="rpg-budget-strip">
+            <label><span>基础预算</span><input type="number" min={0} max={9999} value={model.config.baseSetBudget ?? 300} onChange={(event) => updateBudgetConfig({ baseSetBudget: Math.max(0, Number(event.target.value) || 0) })} /></label>
+            {[1, 2, 3].map((tier) => <label key={tier}><span>v{tier} 倍率</span><input type="number" min={0} max={10} step={0.1} value={model.config.tierBudgetMultipliers?.[tier] ?? (tier === 1 ? 1 : tier === 2 ? 1.5 : 2)} onChange={(event) => updateBudgetConfig({ multipliers: { ...(model.config.tierBudgetMultipliers || {}), [tier]: Math.max(0, Number(event.target.value) || 0) } })} /></label>)}
+            <em>实际：{budgetForTier(model, 1)} / {budgetForTier(model, 2)} / {budgetForTier(model, 3)}</em>
           </div>
 
           <div className="rpg-monster-strip">
@@ -354,6 +383,15 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
             <button type="button" className="btn btn-ghost" onClick={resetBattle}><RotateCcw size={13} /> 重置</button>
           </div>
         </div>
+        {buildInfo ? (
+          <div className="rpg-forecast">
+            <div><span>玩家 DPS</span><strong>{buildInfo.forecast.playerDps}</strong><em>/ 回合</em></div>
+            <div><span>怪物 DPS</span><strong>{buildInfo.forecast.monsterDps}</strong><em>/ 回合</em></div>
+            <div><span>玩家 TTK</span><strong>{buildInfo.forecast.playerTtk}</strong><em>回合</em></div>
+            <div><span>怪物 TTK</span><strong>{buildInfo.forecast.monsterTtk}</strong><em>回合</em></div>
+            <p>玩家先手 · {buildInfo.forecast.playerTtk} ≤ {buildInfo.forecast.monsterTtk} → 预计{buildInfo.forecast.winner === 'player' ? '玩家胜' : '玩家败'}</p>
+          </div>
+        ) : null}
         <div className="rpg-combatants">
           <Combatant side={playerPreview} gear={buildInfo?.gear} label="玩家" color="player" />
           <span className="rpg-versus">VS</span>
@@ -373,11 +411,13 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
       <section className="rpg-formula-notes">
         <div className="rpg-formula-notes-head"><span className="rpg-panel-kicker">RULES / 公式与规则</span><h2>这一局是怎么算出来的</h2></div>
         <div className="rpg-formula-grid">
-          <article><h3>装备预算</h3><p>全套预算按 v1 / v2 / v3 分别设置，三件平均分；余数按最大余数法，平局护甲 → 头盔 → 鞋子。</p><code>每件 = 全套预算 / 3</code></article>
+          <article><h3>装备预算</h3><p>基础预算 300，按品级自动升级：v1 300 / v2 450 / v3 600。三件平均分，余数按最大余数法，平局护甲 → 头盔 → 鞋子。</p><code>每件 = 全套预算 / 3</code></article>
           <article><h3>单件分配</h3><p>职业 40%，装备 60%。装备内部再分：部位 60%、颜色 40%。</p><code>职业 40% + 部位 36% + 颜色 24%</code><p>颜色：红 6:2:2 / 绿 2:6:2 / 蓝 2:2:6。</p></article>
           <article><h3>职业补正</h3><p>在基础 + 装备总值上应用；伤害补正是最终伤害倍率。</p><code>HP ×{character.corrections?.hp ?? 1} / DEF ×{character.corrections?.def ?? 1} / ATK ×{character.corrections?.atk ?? 1} / 伤害 ×{character.corrections?.damage ?? 1}</code></article>
           <article><h3>伤害公式</h3><p>当前防御系数 K = {model.config.defenseCoefficient}。</p><code>max(1, round(攻击 × 100 / (100 + 防御 × K)))</code><p>玩家的伤害补正再乘在攻击上。</p></article>
-          <article><h3>怪物生成</h3><p>怪物按等级生成，再乘 v1/v2/v3 系数。</p><code>HP = 120 × (1 + 0.7(L-1)) × 类型 × 系数</code><p>DEF = 20 × (1 + 0.3(L-1)) × 类型 × 系数<br />ATK = 24 × (1 + 0.4(L-1)) × 类型 × 系数</p></article>
+          <article><h3>怪物生成</h3><p>不再叠加等级成长。怪物基础值 × 类型系数 × 品级系数。</p><code>HP = 120 × 类型系数 × 品级系数</code><p>DEF = 20 × 类型系数 × 品级系数<br />ATK = 24 × 类型系数 × 品级系数</p></article>
+          <article><h3>DPS / TTK</h3><p>DPS 是每回合伤害，不是实时秒伤。</p><code>DPS = max(1, round(攻击 × 100 / (100 + 防御 × K)))<br />TTK = ceil(目标生命 / DPS)</code><p>玩家先手；玩家 TTK ≤ 怪物 TTK 时玩家胜。</p></article>
+          <article><h3>装备 ID 字段</h3><p>五段固定，短横线只用于阅读。</p><code>10-等级-颜色-部位-职业</code><p>10 装备 · 等级 01/02/03<br />颜色 01 红 / 02 蓝 / 03 绿<br />部位 01 头盔 / 02 护甲 / 03 鞋子<br />职业 01 战士 / 02 法师 / 03 坦克</p></article>
           <article><h3>必过条件</h3><p>全职业、27 种颜色组合、同等级怪物、最坏 5% 抖动，200 回合内玩家胜利。</p><code>玩家先手 · 200 回合上限</code></article>
         </div>
       </section>

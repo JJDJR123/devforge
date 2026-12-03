@@ -82,17 +82,22 @@
 .rpg-notes { margin-top: 15px; }
 
 .rpg-main { min-width: 0; }
-.rpg-config-strip { display: grid; grid-template-columns: repeat(3, 112px) 100px minmax(160px,1fr) 150px; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--surface) 84%, transparent); }
+.rpg-config-strip { display: grid; grid-template-columns: minmax(225px,1fr) 100px minmax(160px,1fr) 150px; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--surface) 84%, transparent); }
 .rpg-config-strip label { display: flex; flex-direction: column; gap: 4px; color: var(--faint); font-size: 8px; }
 .rpg-config-strip input,
 .rpg-config-strip select { width: 100%; height: 29px; padding: 0 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text-soft); font: 10px var(--font-mono); }
-.rpg-config-strip label:nth-child(5) { position: relative; }
-.rpg-config-strip label:nth-child(5) input { height: 20px; padding: 0; accent-color: var(--accent); }
-.rpg-config-strip label:nth-child(5) em { position: absolute; right: 0; bottom: 0; color: var(--muted); font-family: var(--font-mono); font-size: 8px; font-style: normal; }
+.rpg-config-strip label:nth-child(3) { position: relative; }
+.rpg-config-strip label:nth-child(3) input { height: 20px; padding: 0; accent-color: var(--accent); }
+.rpg-config-strip label:nth-child(3) em { position: absolute; right: 0; bottom: 0; color: var(--muted); font-family: var(--font-mono); font-size: 8px; font-style: normal; }
+.rpg-budget-summary { display: flex; align-items: center; padding: 0 4px; color: var(--muted); font-family: var(--font-mono); font-size: 8px; line-height: 1.5; }
 .rpg-formula-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 9px; padding: 8px 11px; border: 1px dashed var(--line-strong); color: var(--muted); font-size: 8px; }
 .rpg-formula-strip > span { color: var(--accent); font-family: var(--font-mono); letter-spacing: .05em; }
 .rpg-formula-strip code { color: var(--text-soft); font: 10px var(--font-mono); }
 .rpg-formula-strip em { margin-left: auto; color: var(--faint); font-style: normal; }
+.rpg-budget-strip { display: flex; align-items: end; flex-wrap: wrap; gap: 9px; margin-top: 8px; padding: 9px 11px; border: 1px dashed var(--line); }
+.rpg-budget-strip label { display: flex; align-items: center; gap: 5px; color: var(--faint); font-size: 8px; }
+.rpg-budget-strip input { width: 58px; height: 25px; padding: 0 5px; border: 1px solid var(--line); background: var(--surface); color: var(--text-soft); font: 9px var(--font-mono); }
+.rpg-budget-strip em { margin-left: auto; color: var(--muted); font: 8px var(--font-mono); font-style: normal; }
 .rpg-monster-strip { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding: 9px 11px; border: 1px dashed var(--line); }
 .rpg-monster-strip label { display: flex; align-items: center; gap: 5px; color: var(--faint); font-size: 8px; }
 .rpg-monster-strip select,
@@ -136,6 +141,12 @@
 .rpg-arena-head p { margin: 0; color: var(--faint); font-size: 8px; }
 .rpg-arena-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
 .rpg-arena-actions .btn { padding: 6px 8px; font-size: 9px; }
+.rpg-forecast { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; padding: 9px 11px; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+.rpg-forecast > div { display: flex; align-items: baseline; gap: 5px; }
+.rpg-forecast span { color: var(--faint); font-family: var(--font-mono); font-size: 8px; }
+.rpg-forecast strong { color: var(--text); font-family: var(--font-mono); font-size: 16px; font-weight: 500; }
+.rpg-forecast em { color: var(--faint); font-size: 8px; font-style: normal; }
+.rpg-forecast p { flex-basis: 100%; margin: 0; color: var(--accent); font-family: var(--font-mono); font-size: 8px; }
 .rpg-combatants { display: grid; grid-template-columns: minmax(0,1fr) 34px minmax(0,1fr); gap: 10px; align-items: stretch; margin-top: 14px; }
 .rpg-combatant { padding: 10px 11px; border: 1px dashed var(--line-strong); }
 .rpg-combatant > span { color: var(--faint); font-family: var(--font-mono); font-size: 7px; letter-spacing: .08em; }
@@ -162,9 +173,9 @@
 .rpg-formula-notes-head h2 { margin: 6px 0 12px; color: var(--text); font-family: var(--font-display); font-size: 24px; font-weight: 500; }
 .rpg-formula-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
 .rpg-formula-grid article { padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
-.rpg-formula-grid h3 { margin: 0 0 6px; color: var(--text-soft); font-family: var(--font-display); font-size: 16px; font-weight: 500; }
-.rpg-formula-grid p { margin: 0 0 6px; color: var(--muted); font-size: 8px; line-height: 1.65; }
-.rpg-formula-grid code { display: block; margin-top: 4px; color: var(--accent); font: 8px/1.65 var(--font-mono); word-break: break-word; }
+.rpg-formula-grid h3 { margin: 0 0 7px; color: var(--text-soft); font-family: var(--font-display); font-size: 18px; font-weight: 500; }
+.rpg-formula-grid p { margin: 0 0 7px; color: var(--muted); font-size: 10px; line-height: 1.7; }
+.rpg-formula-grid code { display: block; margin-top: 5px; color: var(--accent); font: 10px/1.7 var(--font-mono); word-break: break-word; }
 
 @media (max-width: 1050px) {
   .rpg-workbench { grid-template-columns: 270px minmax(0,1fr); }

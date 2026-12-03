@@ -39,6 +39,9 @@ export type RpgEquipment = {
 };
 
 export type RpgModelConfig = {
+  baseSetBudget: number;
+  tierBudgetMultipliers: Record<number, number>;
+  /** Derived from baseSetBudget × multipliers; kept for stored-model compatibility. */
   tierBudgets: Record<number, number>;
   monsterScales: Record<number, number>;
   /** Legacy single budget; migrated to tierBudgets on load. */
@@ -146,8 +149,10 @@ const DEFAULT_ARCHETYPES: RpgArchetype[] = [
 ];
 
 export const DEFAULT_CONFIG: RpgModelConfig = {
-  tierBudgets: { 1: 0, 2: 0, 3: 0 },
-  monsterScales: { 1: 1, 2: 1, 3: 1 },
+  baseSetBudget: 300,
+  tierBudgetMultipliers: { 1: 1, 2: 1.5, 3: 2 },
+  tierBudgets: { 1: 300, 2: 450, 3: 600 },
+  monsterScales: { 1: 1, 2: 1.3, 3: 1.6 },
   defenseCoefficient: 1,
   jitter: 0.05,
   maxRounds: 200,
@@ -256,6 +261,12 @@ export function classBaseStats(character: RpgClass): RpgStat {
   return { hp, def, atk };
 }
 
+export function budgetForTier(model: RpgModel, tier: number): number {
+  const base = Math.max(0, Number(model.config.baseSetBudget ?? 300));
+  const multiplier = Math.max(0, Number(model.config.tierBudgetMultipliers?.[tier] ?? 1));
+  return Math.round(base * multiplier);
+}
+
 export function calculateItemStats(
   model: RpgModel,
   item: RpgEquipment,
@@ -263,7 +274,7 @@ export function calculateItemStats(
 ): ItemStats {
   const character = model.classes.find((entry) => entry.id === item.classId);
   if (!character) throw new Error('职业不存在');
-  const setBudget = Number(model.config.tierBudgets?.[item.tier] ?? 0);
+  const setBudget = budgetForTier(model, item.tier);
   const budgets = splitSetBudget(setBudget);
   const total = budgets[item.slot];
   const classPart = total * 0.4;
@@ -296,14 +307,22 @@ export function calculateItemStats(
 export function generateMonster(archetype: RpgArchetype, level: number, scale = 1): BattleSide & { archetypeId: string; level: number } {
   const l = Math.max(1, Math.floor(level));
   const factor = Math.max(0.1, Number(scale) || 1);
-  const hp = Math.round(120 * (1 + 0.7 * (l - 1)) * archetype.hpFactor * factor);
-  const def = Math.round(20 * (1 + 0.3 * (l - 1)) * archetype.defFactor * factor);
-  const atk = Math.round(24 * (1 + 0.4 * (l - 1)) * archetype.atkFactor * factor);
+  const hp = Math.round(120 * archetype.hpFactor * factor);
+  const def = Math.round(20 * archetype.defFactor * factor);
+  const atk = Math.round(24 * archetype.atkFactor * factor);
   return { name: `${archetype.name} v${l}`, hp, maxHp: hp, def, atk, archetypeId: archetype.id, level: l };
 }
 
 export function damage(attack: number, defense: number, coefficient: number): number {
   return Math.max(1, Math.round(attack * 100 / (100 + defense * coefficient)));
+}
+
+export function forecastBattle(player: RpgStat, monster: ReturnType<typeof generateMonster>, coefficient: number, damageMultiplier = 1) {
+  const playerDps = damage(player.atk * damageMultiplier, monster.def, coefficient);
+  const monsterDps = damage(monster.atk, player.def, coefficient);
+  const playerTtk = Math.max(1, Math.ceil(monster.hp / playerDps));
+  const monsterTtk = Math.max(1, Math.ceil(player.hp / monsterDps));
+  return { playerDps, monsterDps, playerTtk, monsterTtk, winner: playerTtk <= monsterTtk ? 'player' as const : 'monster' as const };
 }
 
 export function createBattle(
@@ -443,7 +462,7 @@ export function loadModels(): RpgModel[] {
     return parsed.map((model) => rebuildEquipment({
       ...createSeedModel(model.name || 'RPG 文本试炼'),
       ...model,
-      config: { ...DEFAULT_CONFIG, ...model.config, tierBudgets: model.config?.tierBudgets || { 1: model.config?.fullSetBudget || 0, 2: model.config?.fullSetBudget || 0, 3: model.config?.fullSetBudget || 0 }, monsterScales: model.config?.monsterScales || { 1: 1, 2: 1, 3: 1 } },
+      config: { ...DEFAULT_CONFIG, ...model.config, baseSetBudget: Number(model.config?.baseSetBudget ?? 300), tierBudgetMultipliers: model.config?.tierBudgetMultipliers || { 1: 1, 2: 1.5, 3: 2 }, tierBudgets: { 1: Math.round(Number(model.config?.baseSetBudget ?? 300) * Number(model.config?.tierBudgetMultipliers?.[1] ?? 1)), 2: Math.round(Number(model.config?.baseSetBudget ?? 300) * Number(model.config?.tierBudgetMultipliers?.[2] ?? 1.5)), 3: Math.round(Number(model.config?.baseSetBudget ?? 300) * Number(model.config?.tierBudgetMultipliers?.[3] ?? 2)) }, monsterScales: (() => { const scales = model.config?.monsterScales; if (!scales) return { 1: 1, 2: 1.3, 3: 1.6 }; const values = Object.values(scales); return values.length === 3 && values.every((value) => Number(value) === 1) ? { 1: 1, 2: 1.3, 3: 1.6 } : scales; })() },
       classes: (model.classes?.length ? model.classes : DEFAULT_CLASSES).map((entry) => ({
         ...entry,
         corrections: {
