@@ -82,14 +82,25 @@ export function HomeFeatureCard({ pages, home, mode, onNavigate }: Props) {
   const previous = selected[(index - 1 + selected.length) % selected.length];
   const next = selected[(index + 1) % selected.length];
   const crop = home.backgroundCrop || { x: 50, y: 50, zoom: 1 };
-  const backgroundStyle = home.backgroundUrl ? {
-    backgroundImage: `linear-gradient(90deg, rgba(24,18,12,.42), rgba(24,18,12,.10)), url(${home.backgroundUrl})`,
-    backgroundSize: `${Math.max(1, crop.zoom) * 100}%`,
-    backgroundPosition: `${crop.x}% ${crop.y}%`,
-  } : undefined;
+  const backgroundOpacity = Math.max(0, Math.min(100, home.backgroundOpacity ?? 100));
+  const backgroundOverlay = Math.max(0, Math.min(100, home.backgroundOverlay ?? 28));
 
   return (
-    <article className="home-feature" style={backgroundStyle}>
+    <article className="home-feature">
+      {home.backgroundUrl ? (
+        <div
+          className="home-feature-bg"
+          style={{
+            backgroundImage: `url(${home.backgroundUrl})`,
+            backgroundSize: `${Math.max(1, crop.zoom) * 100}%`,
+            backgroundPosition: `${crop.x}% ${crop.y}%`,
+            opacity: backgroundOpacity / 100,
+          }}
+        />
+      ) : null}
+      {home.backgroundUrl && backgroundOverlay > 0 ? (
+        <div className="home-feature-veil" style={{ backgroundColor: `rgba(24,18,12,${backgroundOverlay / 100})` }} />
+      ) : null}
       <div className="home-feature-preview">
         <div className="home-page-stack">
           <button type="button" className="home-page-side" onClick={() => goTo((index - 1 + selected.length) % selected.length)} aria-label="上一页">

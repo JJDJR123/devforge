@@ -1661,6 +1661,8 @@ const DEFAULT_SITE = {
     backgroundCrop: { x: 50, y: 50, zoom: 1 },
     moduleSpeed: 42,
     modulesTitle: '精选模块',
+    backgroundOpacity: 100,
+    backgroundOverlay: 28,
   },
 };
 
@@ -1770,6 +1772,8 @@ export function updateSiteSettings(patch) {
       },
       moduleSpeed: Number.isFinite(Number(homeInput.moduleSpeed)) ? Math.max(8, Math.min(180, Number(homeInput.moduleSpeed))) : current.home.moduleSpeed,
       modulesTitle: typeof homeInput.modulesTitle === 'string' ? homeInput.modulesTitle.trim().slice(0, 20) || '精选模块' : current.home.modulesTitle,
+      backgroundOpacity: Number.isFinite(Number(homeInput.backgroundOpacity)) ? Math.max(0, Math.min(100, Number(homeInput.backgroundOpacity))) : current.home.backgroundOpacity,
+      backgroundOverlay: Number.isFinite(Number(homeInput.backgroundOverlay)) ? Math.max(0, Math.min(100, Number(homeInput.backgroundOverlay))) : current.home.backgroundOverlay,
     },
   };
   if (!next.name) next.name = DEFAULT_SITE.name;

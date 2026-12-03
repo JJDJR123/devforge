@@ -271,6 +271,8 @@ export type HomeSettings = {
   };
   moduleSpeed: number;
   modulesTitle: string;
+  backgroundOpacity: number;
+  backgroundOverlay: number;
 };
 
 export type SiteSettings = {

@@ -180,12 +180,20 @@ export function HomeSettingsDialog({ onClose }: { onClose: () => void }) {
           <section className="home-settings-block">
             <div className="home-settings-block-head"><div><h3>卡片背景</h3><p>上传一张图，拖动焦点和缩放；原图不会被裁掉。</p></div></div>
             <div className="home-settings-background">
-              <div className="home-settings-preview" style={draft.backgroundUrl ? {
-                backgroundImage: `url(${draft.backgroundUrl})`,
-                backgroundSize: `${crop.zoom * 100}%`,
-                backgroundPosition: `${crop.x}% ${crop.y}%`,
-              } : undefined}>
-                {!draft.backgroundUrl ? <><ImagePlus size={24} /><span>还没有背景图</span></> : null}
+              <div className="home-settings-preview">
+                {draft.backgroundUrl ? (
+                  <>
+                    <span className="home-settings-preview-image" style={{
+                      backgroundImage: `url(${draft.backgroundUrl})`,
+                      backgroundSize: `${crop.zoom * 100}%`,
+                      backgroundPosition: `${crop.x}% ${crop.y}%`,
+                      opacity: Math.max(0, Math.min(100, draft.backgroundOpacity ?? 100)) / 100,
+                    }} />
+                    {(draft.backgroundOverlay ?? 28) > 0 ? (
+                      <span className="home-settings-preview-veil" style={{ backgroundColor: `rgba(24,18,12,${Math.max(0, Math.min(100, draft.backgroundOverlay ?? 28)) / 100})` }} />
+                    ) : null}
+                  </>
+                ) : <><ImagePlus size={24} /><span>还没有背景图</span></>}
               </div>
               <div className="home-settings-controls">
                 <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => { void uploadBackground(event.target.files?.[0]); }} />
@@ -196,6 +204,8 @@ export function HomeSettingsDialog({ onClose }: { onClose: () => void }) {
                 <label>横向焦点 <input type="range" min="0" max="100" value={crop.x} onChange={(event) => setDraft((current) => ({ ...current, backgroundCrop: { ...current.backgroundCrop, x: Number(event.target.value) } }))} /></label>
                 <label>纵向焦点 <input type="range" min="0" max="100" value={crop.y} onChange={(event) => setDraft((current) => ({ ...current, backgroundCrop: { ...current.backgroundCrop, y: Number(event.target.value) } }))} /></label>
                 <label>缩放 <input type="range" min="1" max="3" step="0.05" value={crop.zoom} onChange={(event) => setDraft((current) => ({ ...current, backgroundCrop: { ...current.backgroundCrop, zoom: Number(event.target.value) } }))} /></label>
+                <label>背景透明度 <input type="range" min="0" max="100" step="1" value={draft.backgroundOpacity ?? 100} onChange={(event) => setDraft((current) => ({ ...current, backgroundOpacity: Number(event.target.value) }))} /></label>
+                <label>暗色遮罩 <input type="range" min="0" max="100" step="1" value={draft.backgroundOverlay ?? 28} onChange={(event) => setDraft((current) => ({ ...current, backgroundOverlay: Number(event.target.value) }))} /></label>
                 {draft.backgroundUrl ? <button type="button" className="home-settings-remove" onClick={() => setDraft((current) => ({ ...current, backgroundUrl: '' }))}>移除背景</button> : null}
               </div>
             </div>
