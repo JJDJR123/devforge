@@ -91,6 +91,21 @@ export function createItemInstance(item: Item, uid: string): Item {
   return { ...item, uid };
 }
 
+/** 掉落实例四维浮动。消耗顺序：生命 → 防御 → 攻击 → 暴击。 */
+export function applyItemAffix(item: Item, rng: () => number): Item {
+  const factorHp = 0.95 + rng() * 0.10;
+  const factorDef = 0.95 + rng() * 0.10;
+  const factorAtk = 0.95 + rng() * 0.10;
+  const factorCrit = 0.95 + rng() * 0.10;
+  return {
+    ...item,
+    hp: Math.max(1, Math.round(item.hp * factorHp)),
+    def: Math.max(1, Math.round(item.def * factorDef)),
+    atk: Math.max(1, Math.round(item.atk * factorAtk)),
+    crit: item.crit > 0 ? Math.max(1, Math.round(item.crit * factorCrit)) : 0,
+  };
+}
+
 export function makeItem(classId: ClassId, color: ColorId, slot: SlotId, tier: number, uid?: string): Item {
   const item = calculateItemStats(getClass(classId), color, slot, tier);
   return uid == null ? item : createItemInstance(item, uid);

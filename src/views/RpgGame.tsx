@@ -255,7 +255,7 @@ export function RpgGame() {
         <div className="rpg-note">
           <div className="rpg-note-inner">
             <p className="rpg-rule">{rule(`背包 ${run.bag.length}/${BAG_CAPACITY}`)}</p>
-            <p className="rpg-line rpg-muted">身上的装备不占背包。排序：品级、部位、颜色。</p>
+            <p className="rpg-line rpg-muted">身上的装备不占背包。这里显示每一件自己的数值。排序：品级、部位、颜色。</p>
             <p className="rpg-line">身上</p>
             {SLOTS.map((slot) => (
               <p className="rpg-line" key={slot}>
@@ -515,6 +515,7 @@ function LootScreen({
       <p className="rpg-rule">{rule('战利品')}</p>
       <h1>战利品</h1>
       <p className="rpg-line">第 {run.stage} 关第 {run.wave} 小结胜利</p>
+      <p className="rpg-line rpg-muted">下面是这件掉落的数值，已经固定，换装、存包和刷新都不会重掷。</p>
       {loot ? (
         <>
           <p className="rpg-line">当前{SLOT_NAMES[loot.slot]}</p>

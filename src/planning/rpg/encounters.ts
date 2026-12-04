@@ -18,7 +18,7 @@ import {
   type StageDef,
 } from './types.ts';
 import { createRng, pick } from './rng.ts';
-import { calculateItemStats, createItemInstance } from './equipment.ts';
+import { applyItemAffix, calculateItemStats, createItemInstance } from './equipment.ts';
 
 /** 第 2 小结合法编制：2 位小怪（可重复）、一只巨魔、或巨魔+一只小怪。不要两只巨魔。 */
 export const WAVE2_TEMPLATES: ArchetypeId[][] = [
@@ -154,7 +154,9 @@ export function rollDropPlan(runSeed: string, stage: number, wave: number, class
   const color = pick(itemRng, COLORS);
   const slot = pick(itemRng, SLOTS);
   const template = calculateItemStats(getClass(classId), color, slot, coeffs.dropTier);
-  const item = createItemInstance(template, `drop-${stage}-${wave}-${template.id}`);
+  const affixRng = createRng(runSeed, 'drop-affix', stage, wave, entry);
+  const rolled = applyItemAffix(template, affixRng);
+  const item = createItemInstance(rolled, `drop-${stage}-${wave}-e${entry}-${template.id}`);
   return { willDrop: true, item, tier: coeffs.dropTier, chance };
 }
 

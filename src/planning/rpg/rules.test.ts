@@ -16,8 +16,9 @@ import {
   type Item,
   type StorageLike,
 } from './types.ts';
+import { createRng, pick } from './rng.ts';
 import { allocateInteger, baseDamage, critHitDamage, critRate } from './rules.ts';
-import { allCatalogItems, buildPlayerStats, emptyEquipped, makeItem, sameColorSet, sortBag } from './equipment.ts';
+import { allCatalogItems, applyItemAffix, buildPlayerStats, calculateItemStats, emptyEquipped, makeItem, sameColorSet, sortBag } from './equipment.ts';
 import {
   WAVE2_TEMPLATES,
   generateEncounter,
@@ -33,6 +34,7 @@ import {
   continueChain,
   continueFromRest,
   createRun,
+  emptyStats,
   discardBagItem,
   discardPendingLoot,
   enterBattle,
@@ -44,6 +46,7 @@ import {
   frontier,
   canEnter,
   hasSave,
+  hydrateState,
   loadRun,
   playerPanel,
   retryDefeat,
@@ -503,6 +506,143 @@ check('开局不带装备且暴击为 0', (() => {
     if (left.willDrop !== right.willDrop || left.item?.id !== right.item?.id) dropDiffered = true;
   }
   check('再次进入同一小结会重新掷掉落', dropDiffered);
+
+  log('');
+  log('## 掉落实例浮动');
+  const mageBoots = calculateItemStats(getClass('mage'), 'blue', 'boots', 6);
+  check(
+    '目录表法师 v6 湛蓝鞋子仍是基础值',
+    mageBoots.hp === 59 && mageBoots.atk === 246 && mageBoots.def === 45 && mageBoots.crit === 46 && !mageBoots.uid,
+  );
+  const sameBoots = sameColorSet(getClass('mage'), 'blue', 6).items.find((item) => item.slot === 'boots');
+  check('同色三件套展示仍用基础值', sameBoots?.hp === 59 && sameBoots?.atk === 246 && sameBoots?.def === 45 && sameBoots?.crit === 46);
+
+  const exampleRngValues = [0.97, 0.99, 1.04, 1.02].map((factor) => (factor - 0.95) / 0.10);
+  let exampleCursor = 0;
+  const exampleRolled = applyItemAffix(mageBoots, () => exampleRngValues[exampleCursor++]);
+  check(
+    '示例因子按生命/防御/攻击/暴击取整',
+    exampleCursor === 4 && exampleRolled.hp === 57 && exampleRolled.def === 45 && exampleRolled.atk === 256 && exampleRolled.crit === 47,
+    `${exampleRolled.hp}/${exampleRolled.atk}/${exampleRolled.def}/${exampleRolled.crit}`,
+  );
+  check('浮动不改目录原件', mageBoots.hp === 59 && mageBoots.crit === 46);
+
+  let zeroRolls = 0;
+  const zeroBase = { ...calculateItemStats(getClass('warrior'), 'red', 'helmet', 1), crit: 0 };
+  const zeroRolled = applyItemAffix(zeroBase, () => {
+    zeroRolls += 1;
+    return 0.5;
+  });
+  check('暴击基础 0 保持 0 但仍消耗一次随机数', zeroRolled.crit === 0 && zeroRolls === 4);
+
+  const wornPanel = buildPlayerStats(getClass('mage'), [exampleRolled]);
+  check(
+    '穿上后职业修正用浮动后的值',
+    wornPanel.gear.hp === Math.max(1, Math.round(57 * 0.95))
+      && wornPanel.gear.def === Math.max(1, Math.round(45 * 0.95))
+      && wornPanel.gear.atk === Math.max(1, Math.round(256 * 1.2))
+      && wornPanel.crit === 47,
+  );
+
+  const firstPlan = rollDropPlan('affix-seed', 4, 3, 'mage', 3);
+  const secondPlan = rollDropPlan('affix-seed', 4, 3, 'mage', 3);
+  check(
+    '同一 seed 与同一串操作可复现浮动',
+    Boolean(firstPlan.item && secondPlan.item)
+      && firstPlan.item!.uid === secondPlan.item!.uid
+      && firstPlan.item!.hp === secondPlan.item!.hp
+      && firstPlan.item!.def === secondPlan.item!.def
+      && firstPlan.item!.atk === secondPlan.item!.atk
+      && firstPlan.item!.crit === secondPlan.item!.crit,
+  );
+  const otherEntry = rollDropPlan('affix-seed', 4, 3, 'mage', 4);
+  check(
+    '不同进入次数的 uid 分开',
+    Boolean(firstPlan.item && otherEntry.item) && firstPlan.item!.uid !== otherEntry.item!.uid,
+  );
+
+  const streamSeed = 'stream-split';
+  const streamStage = 3;
+  const streamWave = 3;
+  const streamEntry = 2;
+  const splitPlan = rollDropPlan(streamSeed, streamStage, streamWave, 'warrior', streamEntry);
+  const itemRng = createRng(streamSeed, 'drop-item', streamStage, streamWave, streamEntry);
+  const splitColor = pick(itemRng, COLORS);
+  const splitSlot = pick(itemRng, SLOTS);
+  const splitTemplate = calculateItemStats(getClass('warrior'), splitColor, splitSlot, getStage(streamStage).dropTier);
+  const splitRolled = applyItemAffix(splitTemplate, createRng(streamSeed, 'drop-affix', streamStage, streamWave, streamEntry));
+  const affixHead = createRng(streamSeed, 'drop-affix', streamStage, streamWave, streamEntry)();
+  const chanceHead = createRng(streamSeed, 'drop-chance', streamStage, streamWave, streamEntry)();
+  const itemHead = createRng(streamSeed, 'drop-item', streamStage, streamWave, streamEntry)();
+  const critHead = createRng(streamSeed, 'crit', streamStage, streamWave, streamEntry)();
+  check(
+    'drop-affix 与 drop-item、drop-chance、暴击流分开',
+    Boolean(splitPlan.item)
+      && splitPlan.item!.hp === splitRolled.hp
+      && splitPlan.item!.def === splitRolled.def
+      && splitPlan.item!.atk === splitRolled.atk
+      && splitPlan.item!.crit === splitRolled.crit
+      && new Set([affixHead, chanceHead, itemHead, critHead]).size === 4,
+  );
+
+  const keptPlan = rollDropPlan('keep-affix', 4, 3, 'warrior', 1);
+  const keptItem = keptPlan.item;
+  if (!keptItem) throw new Error('第 3 小结应掉落');
+  const keptRun = storePendingLoot({
+    ...createRun({ classId: 'warrior', seed: 'keep-affix', startedAt: 11 }),
+    status: 'loot',
+    wave: 3,
+    replaying: false,
+    pendingLoot: keptItem,
+    dropPlan: keptPlan,
+  });
+  const storedItem = keptRun.bag.find((item) => item.uid === keptItem.uid);
+  const equippedRun = equipFromBag(keptRun, keptItem.uid || '');
+  const equippedItem = equippedRun.equipped[keptItem.slot];
+  check(
+    '换装和存包不重掷浮动',
+    storedItem?.hp === keptItem.hp && storedItem?.atk === keptItem.atk && storedItem?.def === keptItem.def && storedItem?.crit === keptItem.crit
+      && equippedItem?.hp === keptItem.hp && equippedItem?.atk === keptItem.atk && equippedItem?.def === keptItem.def && equippedItem?.crit === keptItem.crit,
+  );
+
+  const legacyItem = { ...mageBoots, uid: 'legacy-boots' };
+  const legacyLoaded = hydrateState({
+    version: SAVE_VERSION,
+    seed: 'legacy-affix',
+    classId: 'mage',
+    className: '法师',
+    startColor: null,
+    stage: 1,
+    wave: 1,
+    hp: 29,
+    equipped: { helmet: null, armor: null, boots: legacyItem },
+    bag: [],
+    status: 'map',
+    startedAt: 1,
+    finishedAt: null,
+    stats: emptyStats(),
+    pendingLoot: null,
+    dropPlan: null,
+    encounter: null,
+    waveStartHp: 29,
+    retryCount: 0,
+    itemSeq: 1,
+    defeatReason: null,
+    clearedStage: 0,
+    clearedWave: 0,
+    replaying: false,
+    chain: false,
+    entry: 0,
+    visits: {},
+  });
+  check(
+    '旧实例没有浮动字段时保持原值',
+    legacyLoaded?.equipped.boots?.hp === 59
+      && legacyLoaded?.equipped.boots?.atk === 246
+      && legacyLoaded?.equipped.boots?.def === 45
+      && legacyLoaded?.equipped.boots?.crit === 46,
+  );
+  check('本轮没有升 SAVE_VERSION', SAVE_VERSION === 3);
 
   log('');
   log('## 战斗次序');
