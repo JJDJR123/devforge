@@ -377,10 +377,13 @@ export function returnToMap(state: RunState): RunState {
   if (state.status === 'map') return state;
   if (!['brief', 'between', 'rest', 'defeat'].includes(state.status)) return state;
   const panel = playerPanel(state);
+  const deathReset = state.status === 'defeat' && !state.replaying && state.clearedStage >= state.stage;
   return {
     ...state,
     status: 'map',
     hp: panel.hp,
+    clearedStage: deathReset ? state.stage : state.clearedStage,
+    clearedWave: deathReset ? 0 : state.clearedWave,
     chain: false,
     battle: null,
     pendingLoot: null,

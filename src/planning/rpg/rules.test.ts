@@ -425,6 +425,7 @@ check('开局不带装备且暴击为 0', (() => {
   check('死亡后回到地图并满血', mapAfterDeath.status === 'map' && mapAfterDeath.hp === panelHp);
   check('死亡回地图保留装备和背包', mapAfterDeath.equipped.helmet?.uid === fight.equipped.helmet?.uid);
   check('死亡回地图不保留掉落/当前波', mapAfterDeath.dropPlan === null && mapAfterDeath.pendingLoot === null && mapAfterDeath.battle === null);
+  check('死亡后当前关从第 1 小结重开', mapAfterDeath.clearedWave === 0 && frontier(mapAfterDeath)?.stage === 1 && frontier(mapAfterDeath)?.wave === 1);
 
   saveRun(mapAfterDeath, storage);
   check('存档写入 planning.rpgGame.v1', storage.keys.length === 1 && storage.keys[0] === SAVE_KEY && hasSave(storage));

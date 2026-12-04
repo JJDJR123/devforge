@@ -452,6 +452,7 @@ function FormulaPanel({ run }: { run: RunState | null }) {
 function progressText(state: RunState): string {
   if (state.clearedStage <= 0) return '尚未通过小结';
   if (state.clearedStage >= 7 && state.clearedWave >= 3) return '已通关';
+  if (state.clearedWave === 0) return `第 ${state.clearedStage} 关进行中`;
   return `已通过第 ${state.clearedStage} 关第 ${state.clearedWave} 小结`;
 }
 
