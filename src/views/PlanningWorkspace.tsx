@@ -7,6 +7,7 @@ import {
   Download,
   FileText,
   FlaskConical,
+  Gamepad2,
   LockKeyhole,
   Map,
   Swords,
@@ -49,6 +50,14 @@ const tools = [
     description: '关卡节奏、难度曲线、敌人配置与奖励投放。把一关的体验拆成可调整的节点。',
     status: '即将接入',
   },
+  {
+    id: 'rpg',
+    title: '回合制小游戏',
+    icon: Gamepad2,
+    eyebrow: 'PLAY',
+    description: '选职业和初始套装，按关卡推进战斗。进度存在本机，刷新后可以继续。',
+    status: '可游玩',
+  },
 ];
 
 export function PlanningWorkspace({ guest }: { guest: boolean }) {
@@ -87,10 +96,17 @@ export function PlanningWorkspace({ guest }: { guest: boolean }) {
               <h2>{tool.title}</h2>
               <p>{tool.description}</p>
               <div className="planning-card-foot">
-                <span><FlaskConical size={12} /> 基准 / 场景 / 对比</span>
+                <span>
+                  {tool.id === 'rpg' ? <Gamepad2 size={12} /> : <FlaskConical size={12} />}
+                  {tool.id === 'rpg' ? '职业 / 关卡 / 本机存档' : '基准 / 场景 / 对比'}
+                </span>
                 {tool.id === 'numeric' ? (
                   <button type="button" className="planning-card-open" onClick={() => navigate('/planning/numeric')}>
                     打开 <ArrowUpRight size={13} />
+                  </button>
+                ) : tool.id === 'rpg' ? (
+                  <button type="button" className="planning-card-open" onClick={() => navigate('/planning/rpg')}>
+                    进入 <ArrowUpRight size={13} />
                   </button>
                 ) : (
                   <span className="planning-card-state">

@@ -1,0 +1,73 @@
+.rpg-game {
+  width: min(100%, 40rem);
+  margin: 0 auto;
+  padding: 18px 14px 40px;
+  color: var(--text);
+  font-family: ui-monospace, "Sarasa Mono SC", "Source Han Mono", "Noto Sans Mono", "Cascadia Code", monospace;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-ligatures: none;
+}
+
+.rpg-game h1,
+.rpg-game h2,
+.rpg-game h3 {
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.rpg-game button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 8px 0 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  touch-action: manipulation;
+}
+.rpg-game button:hover:not(:disabled) { text-decoration: underline; }
+.rpg-game button:disabled { opacity: 0.38; text-decoration: none; }
+
+.rpg-back { color: var(--muted); }
+
+.rpg-block { display: grid; gap: 6px; margin: 14px 0; }
+.rpg-rule { color: var(--muted); }
+.rpg-line { margin: 0; white-space: pre-wrap; }
+.rpg-muted { color: var(--muted); }
+.rpg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin-top: 8px; }
+
+.rpg-red { color: #c45c4a; }
+.rpg-blue { color: #4d88c4; }
+.rpg-green { color: #5d9a62; }
+.rpg-crit { color: #c4a15a; }
+.rpg-dead { color: var(--faint); }
+
+.rpg-log {
+  display: grid;
+  gap: 2px;
+  max-height: 11rem;
+  overflow: auto;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.rpg-target { display: block; width: 100%; white-space: pre-wrap; }
+.rpg-map-row { display: flex; flex-wrap: wrap; gap: 0 4px; align-items: center; }
+
+.rpg-note {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: auto;
+  padding: 20px 14px 32px;
+  background: var(--bg);
+}
+.rpg-note-inner { width: min(100%, 40rem); margin: 0 auto; }

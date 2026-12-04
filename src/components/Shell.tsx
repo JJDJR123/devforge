@@ -37,6 +37,7 @@ import { ChatView } from '../views/ChatView';
 import { FriendsView } from '../views/FriendsView';
 import { PlanningWorkspace } from '../views/PlanningWorkspace';
 import { NumericWorkbench } from '../views/NumericWorkbench';
+import { RpgGame } from '../views/RpgGame';
 
 export function Shell() {
   const { data } = useApp();
@@ -89,7 +90,9 @@ export function Shell() {
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
 
-  const title = location.pathname.startsWith('/planning')
+  const title = location.pathname.startsWith('/planning/rpg')
+    ? '回合制小游戏'
+    : location.pathname.startsWith('/planning')
     ? '策划工作台'
     : location.pathname.startsWith('/page/')
     ? '页面'
@@ -205,6 +208,7 @@ export function Shell() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/planning" element={<PlanningWorkspace guest={false} />} />
             <Route path="/planning/numeric" element={<NumericWorkbench guest={false} />} />
+            <Route path="/planning/rpg" element={<RpgGame />} />
             <Route path="/module/:moduleId" element={<ModuleView />} />
             <Route path="/page/:pageId" element={<PageView />} />
             <Route path="/kb" element={<KnowledgeView />} />
