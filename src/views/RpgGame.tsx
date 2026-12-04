@@ -230,7 +230,7 @@ export function RpgGame() {
             if (!saved) return;
             setAutoPlay(false);
             setNotice('');
-            setRun(saved);
+            setRun(saved.status === 'defeat' ? returnToMap(saved) : saved);
           }}
           onNew={() => {
             if (saved) setOverwriteOpen(true);
