@@ -161,3 +161,29 @@
   font-size: 8px;
   line-height: 1.7;
 }
+
+/* v0.3.1：把原始攻防换算成可读的每击/减伤/间隔 */
+.rpg-stat-primary { color: var(--text); }
+.rpg-stat-raw { margin-top: 2px !important; color: var(--faint); font-size: 7px; opacity: .8; }
+.rpg-monster-line {
+  margin: 9px 0;
+  padding: 7px 9px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--surface-2) 35%, transparent);
+}
+.rpg-monster-line.is-dead { opacity: .5; }
+.rpg-forecast {
+  margin: 7px 0;
+  padding: 7px 9px;
+  border: 1px dashed var(--line-strong);
+  color: var(--text-soft);
+  font-size: 9px;
+  line-height: 1.7;
+}
+.rpg-target { display: block; width: 100%; padding: 8px 0; border-top: 1px dashed var(--line); }
+.rpg-target.is-selected { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.rpg-target > span { display: block; }
+.rpg-target-name { color: var(--text); }
+.rpg-target-life { color: var(--muted); }
+.rpg-target-derived { color: var(--text-soft); font-size: 10px; }
+.rpg-target-raw { color: var(--faint); font-size: 7px; }

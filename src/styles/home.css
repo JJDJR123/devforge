@@ -186,3 +186,34 @@
   .home-settings-copy > strong { grid-column: 1 / -1; }
   .home-settings-foot > span { display: none; }
 }
+
+/* 自定义精选卡片编辑 */
+.home-featured-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.home-featured-editor { display: grid; gap: 8px; }
+.home-featured-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 6px;
+  padding: 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--surface-2) 40%, transparent);
+}
+.home-featured-icon { width: 42px; min-width: 0; text-align: center; }
+.home-featured-fields { display: grid; gap: 4px; min-width: 0; }
+.home-featured-fields input { width: 100%; min-width: 0; }
+.home-featured-remove {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 8px;
+  cursor: pointer;
+}
+.home-featured-remove:hover { text-decoration: underline; }
+@media (max-width: 700px) {
+  .home-featured-row { grid-template-columns: 36px minmax(0, 1fr); }
+  .home-featured-row .home-settings-visible,
+  .home-featured-row .home-featured-remove { grid-column: 2; justify-self: start; }
+  .home-featured-icon { width: 36px; }
+}

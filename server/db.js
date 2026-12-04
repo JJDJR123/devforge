@@ -1739,6 +1739,26 @@ const DEFAULT_SITE = {
   home: {
     featurePageIds: [],
     featuredModuleIds: [],
+    featuredLinks: [
+      {
+        id: 'rpg-model',
+        title: 'RPG 模型',
+        description: '策划 · 数值策划',
+        href: '/planning/models/rpg-text',
+        icon: '🧮',
+        badge: 'MODEL',
+        visible: true,
+      },
+      {
+        id: 'rpg-game',
+        title: 'RPG 回合制小游戏',
+        description: '策划 · 实现原型',
+        href: '/planning/games/rpg',
+        icon: '🎮',
+        badge: 'PLAY',
+        visible: true,
+      },
+    ],
     moduleCopy: {},
     backgroundUrl: '',
     backgroundCrop: { x: 50, y: 50, zoom: 1 },
@@ -1809,6 +1829,21 @@ export function updateSiteSettings(patch) {
   const moduleIds = Array.isArray(homeInput.featuredModuleIds)
     ? [...new Set(homeInput.featuredModuleIds.map((id) => String(id)).filter(Boolean))].slice(0, 30)
     : current.home.featuredModuleIds;
+  const featuredLinks = Array.isArray(homeInput.featuredLinks)
+    ? homeInput.featuredLinks
+      .filter((item) => item && typeof item === 'object')
+      .map((item) => ({
+        id: String(item.id || '').trim().slice(0, 60),
+        title: String(item.title || '').trim().slice(0, 40),
+        description: String(item.description || '').trim().slice(0, 120),
+        href: String(item.href || '').trim().slice(0, 300),
+        icon: String(item.icon || '🔗').trim().slice(0, 8),
+        badge: String(item.badge || 'LINK').trim().slice(0, 12),
+        visible: item.visible !== false,
+      }))
+      .filter((item) => item.id && item.title && (item.href.startsWith('/') || /^https?:\/\//.test(item.href)))
+      .slice(0, 8)
+    : current.home.featuredLinks;
   const moduleCopy = {};
   if (homeInput.moduleCopy && typeof homeInput.moduleCopy === 'object') {
     for (const [id, value] of Object.entries(homeInput.moduleCopy)) {
@@ -1857,6 +1892,7 @@ export function updateSiteSettings(patch) {
     home: {
       featurePageIds: pageIds,
       featuredModuleIds: moduleIds,
+      featuredLinks,
       moduleCopy: Object.keys(moduleCopy).length ? moduleCopy : current.home.moduleCopy,
       backgroundUrl: typeof homeInput.backgroundUrl === 'string' ? homeInput.backgroundUrl.trim().slice(0, 500) : current.home.backgroundUrl,
       backgroundCrop: {

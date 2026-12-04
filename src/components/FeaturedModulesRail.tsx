@@ -10,17 +10,6 @@ type Props = {
   home: HomeSettings;
 };
 
-type FeaturedModel = { pageId: string; href?: never; title: string; description: string; icon: string } | { href: string; pageId?: never; title: string; description: string; icon: string };
-
-const FEATURED_MODELS: FeaturedModel[] = [
-  {
-    href: '/planning/models/rpg-text',
-    title: 'RPG 模型',
-    description: '策划 · 数值策划',
-    icon: '🧮',
-  },
-];
-
 export function FeaturedModulesRail({ modules, pages, home }: Props) {
   const navigate = useNavigate();
   const ordered = useMemo(() => {
@@ -30,8 +19,6 @@ export function FeaturedModulesRail({ modules, pages, home }: Props) {
       .filter((module): module is Module => Boolean(module));
     return (configured.length ? configured : modules).filter((module) => home.moduleCopy[module.id]?.visible !== false);
   }, [modules, home.featuredModuleIds, home.moduleCopy]);
-
-  const pageById = useMemo(() => new Map(pages.map((page) => [page.id, page])), [pages]);
 
   if (!ordered.length) return null;
 
@@ -51,27 +38,25 @@ export function FeaturedModulesRail({ modules, pages, home }: Props) {
     };
   });
 
-  const hasPlanning = ordered.some((module) => module.title === '策划');
-  const modelCards = hasPlanning
-    ? FEATURED_MODELS.flatMap((entry) => {
-      const page = entry.pageId ? pageById.get(entry.pageId) : null;
-      if (entry.pageId && !page) return [];
-      const title = page?.title || entry.title;
-      return [{
-        key: `model-${entry.pageId || entry.href}`,
-        title,
-        description: entry.description,
-        icon: entry.icon,
-        accent: 'var(--accent)',
-        label: '打开模型 ↗',
-        onClick: () => navigate(entry.pageId ? `/page/${entry.pageId}` : entry.href || '/planning'),
-        ariaLabel: `打开模型 ${title}`,
-        model: true,
-      }];
-    })
-    : [];
+  const linkCards = (home.featuredLinks || [])
+    .filter((entry) => entry.visible !== false)
+    .map((entry, index) => ({
+      key: `link-${entry.id}-${index}`,
+      title: entry.title,
+      description: entry.description,
+      icon: entry.icon || '🔗',
+      accent: 'var(--accent)',
+      label: entry.badge === 'MODEL' ? '打开模型 ↗' : '打开卡片 ↗',
+      onClick: () => {
+        if (/^https?:\/\//.test(entry.href)) window.location.href = entry.href;
+        else navigate(entry.href);
+      },
+      ariaLabel: `打开 ${entry.title}`,
+      model: true,
+      badge: entry.badge || 'LINK',
+    }));
 
-  const allCards = [...moduleCards, ...modelCards];
+  const allCards = [...moduleCards, ...linkCards];
 
   const cards = (allCards.length >= 5 ? [...allCards, ...allCards] : allCards).map((card, index) => (
     <button
@@ -85,7 +70,7 @@ export function FeaturedModulesRail({ modules, pages, home }: Props) {
       <strong>{card.title}</strong>
       <span>{card.description}</span>
       <em>{card.label}</em>
-      {card.model ? <i className="home-model-badge">MODEL</i> : null}
+      {card.model ? <i className="home-model-badge">{'badge' in card ? card.badge : 'LINK'}</i> : null}
     </button>
   ));
 

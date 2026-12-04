@@ -13,7 +13,7 @@ import {
   type ClassId,
   type Item,
 } from '../planning/rpg/types';
-import { formatCritRate } from '../planning/rpg/rules';
+import { baseDamage, formatCritRate } from '../planning/rpg/rules';
 import { previewTimeline } from '../planning/rpg/battle';
 import {
   attack,
@@ -514,8 +514,91 @@ function ClassScreen({ onPick, onBack }: { onPick: (id: ClassId) => void; onBack
   );
 }
 
-function StatLine({ atk, def, spd, crit }: { atk: number; def: number; spd: number; crit: string }) {
-  return <p className="rpg-line">攻击 {atk}  防御 {def}  速度 {spd}  暴击 {crit}</p>;
+function mitigation(def: number): number {
+  return Math.round((def / (def + 100)) * 100);
+}
+
+function actionInterval(spd: number): number {
+  return Math.round(10000 / spd);
+}
+
+function damageShare(damage: number, maxHp: number): number {
+  return Math.max(1, Math.round((damage / Math.max(1, maxHp)) * 100));
+}
+
+function StatLine({
+  atk,
+  def,
+  spd,
+  crit,
+  targetDef,
+  targetLabel,
+}: {
+  atk: number;
+  def: number;
+  spd: number;
+  crit: string;
+  targetDef?: number;
+  targetLabel?: string;
+}) {
+  const hit = targetDef == null ? null : baseDamage(atk, targetDef);
+  return (
+    <>
+      <p className="rpg-line rpg-stat-primary">
+        {hit == null ? `攻击 ${atk}` : `每击约 ${hit}${targetLabel ? `（对${targetLabel}）` : ''}`}
+        {' · '}防御 {def}（减伤 {mitigation(def)}%）
+        {' · '}行动间隔 {actionInterval(spd)}
+        {' · '}暴击 {crit}
+      </p>
+      <p className="rpg-line rpg-stat-raw">
+        原始：攻击 {atk} / 防御 {def} / 速度 {spd} / 暴击 {crit}
+      </p>
+    </>
+  );
+}
+
+function MonsterLine({
+  name,
+  hp,
+  maxHp,
+  atk,
+  def,
+  spd,
+  playerDef,
+  playerHp,
+  elite,
+  finalBoss,
+  dead,
+}: {
+  name: string;
+  hp: number;
+  maxHp?: number;
+  atk: number;
+  def: number;
+  spd: number;
+  playerDef: number;
+  playerHp: number;
+  elite?: boolean;
+  finalBoss?: boolean;
+  dead?: boolean;
+}) {
+  const hit = baseDamage(atk, playerDef);
+  return (
+    <div className={`rpg-monster-line${dead ? ' is-dead' : ''}`}>
+      <p className="rpg-line">
+        {name}
+        {finalBoss ? ' · 最终战' : elite ? ' · 精英' : ''}
+        {'  '}生命 {hp}{maxHp != null ? `/${maxHp}` : ''}
+        {dead ? '（倒下）' : ''}
+      </p>
+      <p className="rpg-line rpg-stat-primary">
+        每击约 {hit}（占你生命 {damageShare(hit, playerHp)}%）
+        {' · '}减伤 {mitigation(def)}%
+        {' · '}行动间隔 {actionInterval(spd)}
+      </p>
+      <p className="rpg-line rpg-stat-raw">原始：攻击 {atk} / 防御 {def} / 速度 {spd}</p>
+    </div>
+  );
 }
 
 function MapScreen({
@@ -534,7 +617,7 @@ function MapScreen({
       <h1>{run.className}</h1>
       <p className="rpg-line">{progressText(run)}</p>
       <p className="rpg-line">{lifeLine(run.hp, panel.hp)}</p>
-      <StatLine atk={panel.atk} def={panel.def} spd={panel.spd} crit={formatCritRate(panel.crit)} />
+      <StatLine atk={panel.atk} def={panel.def} spd={panel.spd} crit={formatCritRate(panel.crit)} targetDef={30} targetLabel="30 防御基准" />
       <p className="rpg-line">身上 {SLOTS.map((slot) => `${SLOT_NAMES[slot]}:${run.equipped[slot]?.name ?? '无'}`).join('  ')}</p>
       {[1, 2, 3, 4, 5, 6, 7].map((stage) => (
         <div className="rpg-map-row" key={stage}>
@@ -563,18 +646,35 @@ function MapScreen({
 function BriefScreen({ run, onFight, onMap }: { run: RunState; onFight: () => void; onMap: () => void }) {
   const panel = playerPanel(run);
   const title = run.encounter?.finalBattle ? '最终战' : `第 ${run.stage} 关 · 小结 ${run.wave}`;
+  const first = run.encounter?.monsters[0];
+  const playerHit = first ? baseDamage(panel.atk, first.def, panel.damageMult) : null;
+  const monsterHit = first ? baseDamage(first.atk, panel.def) : null;
   return (
     <div className="rpg-block">
       <p className="rpg-rule">{rule(title)}</p>
       <h1>{title}</h1>
       <p className="rpg-line">{run.chain ? '沿用当前生命，这一小结没有回复。' : '从地图进入，满血开战。'}</p>
       <p className="rpg-line">{lifeLine(run.hp, panel.hp)}</p>
-      <StatLine atk={panel.atk} def={panel.def} spd={panel.spd} crit={formatCritRate(panel.crit)} />
-      {(run.encounter?.monsters ?? []).map((mon) => (
-        <p className="rpg-line" key={mon.index}>
-          {mon.displayName}  生命 {mon.hp}  攻击 {mon.atk}  防御 {mon.def}  速度 {mon.spd}
-          {mon.finalBoss ? '  最终战' : mon.elite ? '  精英' : ''}
+      <StatLine atk={panel.atk} def={panel.def} spd={panel.spd} crit={formatCritRate(panel.crit)} targetDef={first?.def} targetLabel="当前目标" />
+      {first ? (
+        <p className="rpg-line rpg-forecast">
+          你每击约 {playerHit}，约 {Math.max(1, Math.ceil(first.hp / Math.max(1, playerHit ?? 1)))} 刀击倒{first.displayName}
+          {' · '}对方每击约 {monsterHit}，占你生命 {damageShare(monsterHit ?? 0, panel.hp)}%
         </p>
+      ) : null}
+      {(run.encounter?.monsters ?? []).map((mon) => (
+        <MonsterLine
+          key={mon.index}
+          name={mon.displayName}
+          hp={mon.hp}
+          atk={mon.atk}
+          def={mon.def}
+          spd={mon.spd}
+          playerDef={panel.def}
+          playerHp={panel.hp}
+          elite={mon.elite}
+          finalBoss={mon.finalBoss}
+        />
       ))}
       <div className="rpg-actions">
         <Cmd label={run.encounter?.finalBattle ? '进入最终战' : '进入战斗'} onClick={onFight} />
@@ -602,32 +702,41 @@ function BattleScreen({
   if (!battle) return null;
   const title = run.encounter?.finalBattle ? '最终战' : `第 ${run.stage} 关 · 小结 ${run.wave}`;
   const preview = previewTimeline(battle, 6);
+  const target = battle.monsters.find((mon) => mon.index === battle.targetIndex && mon.hpLeft > 0)
+    ?? battle.monsters.find((mon) => mon.hpLeft > 0);
   return (
     <div className="rpg-block">
       <p className="rpg-rule">{rule(title)}</p>
       <h1>{title}</h1>
       <p className="rpg-line">你 · {run.className}    行动 {battle.actionCount}/{RULES.actionLimit}</p>
       <p className="rpg-line">{lifeLine(battle.player.hp, battle.player.maxHp)}</p>
-      <StatLine atk={battle.player.atk} def={battle.player.def} spd={battle.player.spd} crit={formatCritRate(battle.player.crit)} />
+      <StatLine atk={battle.player.atk} def={battle.player.def} spd={battle.player.spd} crit={formatCritRate(battle.player.crit)} targetDef={target?.def} targetLabel="当前目标" />
       <p className="rpg-rule">-------- 敌人 --------</p>
       {battle.monsters.map((mon) => {
         const dead = mon.hpLeft <= 0;
         const selected = !dead && mon.index === battle.targetIndex;
+        const hit = baseDamage(mon.atk, battle.player.def);
         return (
           <button
             type="button"
             key={mon.index}
-            className={`rpg-target${dead ? ' rpg-dead' : ''}`}
+            className={`rpg-target${dead ? ' rpg-dead' : ''}${selected ? ' is-selected' : ''}`}
             disabled={dead}
             onClick={() => onTarget(mon.index)}
           >
-            {selected ? '> ' : '  '}
-            {mon.displayName || mon.name}
-            {mon.finalBoss ? ' 最终战' : mon.elite ? ' 精英' : ''}
-            {'  '}
-            {lifeLine(mon.hpLeft, mon.hp)}
-            {`  攻击 ${mon.atk}  防御 ${mon.def}  速度 ${mon.spd}  暴击 —`}
-            {dead ? '  倒下' : ''}
+            <span className="rpg-target-name">
+              {selected ? '> ' : '  '}
+              {mon.displayName || mon.name}
+              {mon.finalBoss ? ' · 最终战' : mon.elite ? ' · 精英' : ''}
+              {dead ? ' · 倒下' : ''}
+            </span>
+            <span className="rpg-target-life">{lifeLine(mon.hpLeft, mon.hp)}</span>
+            <span className="rpg-target-derived">
+              每击约 {hit}（占你生命 {damageShare(hit, battle.player.maxHp)}%）
+              {' · '}减伤 {mitigation(mon.def)}%
+              {' · '}行动间隔 {actionInterval(mon.spd)}
+            </span>
+            <span className="rpg-target-raw">原始：攻击 {mon.atk} / 防御 {mon.def} / 速度 {mon.spd}</span>
           </button>
         );
       })}
@@ -752,7 +861,7 @@ function RestScreen({
       <h1>本关结束</h1>
       <p className="rpg-line">生命已回满。现在可以换装，然后进入下一关。</p>
       <p className="rpg-line">{lifeLine(run.hp, panel.hp)}</p>
-      <StatLine atk={panel.atk} def={panel.def} spd={panel.spd} crit={formatCritRate(panel.crit)} />
+      <StatLine atk={panel.atk} def={panel.def} spd={panel.spd} crit={formatCritRate(panel.crit)} targetDef={30} targetLabel="30 防御基准" />
       {SLOTS.map((slot) => (
         <p className="rpg-line" key={slot}>
           {SLOT_NAMES[slot]} <span className={colorClass(run.equipped[slot]?.color)}>{itemLine(run.equipped[slot])}</span>

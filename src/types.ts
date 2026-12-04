@@ -259,8 +259,19 @@ export type HomeModuleCopy = {
   visible?: boolean;
 };
 
+export type HomeFeaturedLink = {
+  id: string;
+  title: string;
+  description: string;
+  href: string;
+  icon: string;
+  badge: string;
+  visible: boolean;
+};
+
 export type HomeSettings = {
   featurePageIds: string[];
+  featuredLinks: HomeFeaturedLink[];
   featuredModuleIds: string[];
   moduleCopy: Record<string, HomeModuleCopy>;
   backgroundUrl: string;

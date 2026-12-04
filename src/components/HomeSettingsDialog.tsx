@@ -19,6 +19,7 @@ export function HomeSettingsDialog({ onClose }: { onClose: () => void }) {
     ...data!.site.home,
     featurePageIds: [...data!.site.home.featurePageIds],
     featuredModuleIds: [...data!.site.home.featuredModuleIds],
+    featuredLinks: [...(data!.site.home.featuredLinks || [])],
     moduleCopy: { ...data!.site.home.moduleCopy },
     backgroundCrop: { ...data!.site.home.backgroundCrop },
   }));
@@ -38,6 +39,39 @@ export function HomeSettingsDialog({ onClose }: { onClose: () => void }) {
     setDraft((current) => ({
       ...current,
       featurePageIds: exists ? current.featurePageIds.filter((id) => id !== page.id) : [...current.featurePageIds, page.id],
+    }));
+  }
+
+  function addFeaturedLink(preset?: Partial<HomeSettings['featuredLinks'][number]>) {
+    setDraft((current) => ({
+      ...current,
+      featuredLinks: [
+        ...current.featuredLinks,
+        {
+          id: crypto.randomUUID ? crypto.randomUUID() : `card-${Date.now()}`,
+          title: preset?.title || '新卡片',
+          description: preset?.description || '',
+          href: preset?.href || '/planning/prototypes',
+          icon: preset?.icon || '🔗',
+          badge: preset?.badge || 'LINK',
+          visible: true,
+          ...preset,
+        },
+      ].slice(0, 8),
+    }));
+  }
+
+  function updateFeaturedLink(id: string, patch: Partial<HomeSettings['featuredLinks'][number]>) {
+    setDraft((current) => ({
+      ...current,
+      featuredLinks: current.featuredLinks.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)),
+    }));
+  }
+
+  function removeFeaturedLink(id: string) {
+    setDraft((current) => ({
+      ...current,
+      featuredLinks: current.featuredLinks.filter((entry) => entry.id !== id),
     }));
   }
 
@@ -175,6 +209,36 @@ export function HomeSettingsDialog({ onClose }: { onClose: () => void }) {
               <span>{draft.moduleSpeed || 42} 秒 / 轮</span>
             </label>
             <small className="home-settings-hint">数值越大越慢；少于 5 个模块时不会移动。</small>
+          </section>
+
+          <section className="home-settings-block">
+            <div className="home-settings-block-head">
+              <div><h3>自定义精选卡片</h3><p>添加站内页面、游戏、模型或外部链接。卡片会出现在「精选模块」轨道里。</p></div>
+              <span>{draft.featuredLinks.length}/8</span>
+            </div>
+            <div className="home-featured-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => addFeaturedLink()}>+ 添加卡片</button>
+              <button type="button" className="btn btn-ghost" onClick={() => addFeaturedLink({ title: 'RPG 回合制小游戏', description: '策划 · 实现原型', href: '/planning/games/rpg', icon: '🎮', badge: 'PLAY' })}>+ 添加 RPG 小游戏</button>
+            </div>
+            <div className="home-featured-editor">
+              {draft.featuredLinks.map((entry) => (
+                <div className="home-featured-row" key={entry.id}>
+                  <input className="home-featured-icon" value={entry.icon} maxLength={4} aria-label="图标" onChange={(event) => updateFeaturedLink(entry.id, { icon: event.target.value })} />
+                  <div className="home-featured-fields">
+                    <input value={entry.title} maxLength={40} placeholder="卡片标题" onChange={(event) => updateFeaturedLink(entry.id, { title: event.target.value })} />
+                    <input value={entry.href} maxLength={300} placeholder="/planning/games/rpg 或 https://..." onChange={(event) => updateFeaturedLink(entry.id, { href: event.target.value })} />
+                    <input value={entry.description} maxLength={120} placeholder="一句话说明" onChange={(event) => updateFeaturedLink(entry.id, { description: event.target.value })} />
+                  </div>
+                  <label className="home-settings-visible">
+                    <input type="checkbox" checked={entry.visible !== false} onChange={(event) => updateFeaturedLink(entry.id, { visible: event.target.checked })} />
+                    显示
+                  </label>
+                  <button type="button" className="home-featured-remove" onClick={() => removeFeaturedLink(entry.id)}>移除</button>
+                </div>
+              ))}
+              {draft.featuredLinks.length === 0 ? <p className="home-settings-hint">还没有自定义卡片。模型和游戏都可以从这里添加。</p> : null}
+            </div>
+            <small className="home-settings-hint">站内路径以 / 开头；外部链接以 https:// 开头。最多 8 张。</small>
           </section>
 
           <section className="home-settings-block">
