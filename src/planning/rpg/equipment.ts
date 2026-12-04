@@ -1,4 +1,4 @@
-﻿/** 装备生成与玩家面板。算法与锁定表对齐：先 allocateInteger，再分别取整修正。 */
+/** 装备生成与玩家面板。算法与锁定表对齐：先 allocateInteger，再分别取整修正。 */
 
 import {
   CLASS_CODES,
@@ -167,6 +167,15 @@ export function startingSet(classId: ClassId, color: ColorId, uidPrefix = 'start
     );
   }
   return equipped;
+}
+
+/** A 方案：按职业和关卡生成参考面板，怪物数值从这里反推。 */
+export function referencePanelFor(classId: ClassId, stage: number): PlayerPanel {
+  const character = getClass(classId);
+  const tier = stage <= 2 ? 1 : stage - 1;
+  const slots: SlotId[] = stage === 1 ? [] : stage === 2 ? ['helmet', 'boots'] : [...SLOTS];
+  const items = slots.map((slot) => calculateItemStats(character, 'red', slot, tier));
+  return buildPlayerStats(character, items);
 }
 
 export function allCatalogItems(): Item[] {

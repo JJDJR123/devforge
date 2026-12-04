@@ -18,7 +18,7 @@ import {
 } from './types.ts';
 import { createRng, pick } from './rng.ts';
 import { allocateInteger, baseDamage, critHitDamage, critRate } from './rules.ts';
-import { allCatalogItems, applyItemAffix, buildPlayerStats, calculateItemStats, emptyEquipped, makeItem, sameColorSet, sortBag } from './equipment.ts';
+import { allCatalogItems, applyItemAffix, buildPlayerStats, calculateItemStats, emptyEquipped, makeItem, referencePanelFor, sameColorSet, sortBag } from './equipment.ts';
 import {
   WAVE2_TEMPLATES,
   generateEncounter,
@@ -215,6 +215,31 @@ check('开局不带装备且暴击为 0', (() => {
     }
   }
   check('锁定表怪物快照（生命/攻击/防御）', snapshotBad === 0, snapshotBad ? `偏差 ${snapshotBad}` : '1–7 关对齐');
+
+  log('');
+  log('## A 方案：按职业参考面板生成怪物');
+  let v3Bad = 0;
+  let v3Checks = 0;
+  let classStatsDiffer = false;
+  for (const classId of ['warrior', 'mage', 'tank'] as ClassId[]) {
+    for (let stage = 1; stage <= 7; stage += 1) {
+      const reference = referencePanelFor(classId, stage);
+      for (let wave = 1; wave <= 3; wave += 1) {
+        const encounter = generateEncounter('v3-test', stage, wave, classId);
+        for (const mon of encounter.monsters) {
+          const percent = baseDamage(mon.atk, reference.def) / reference.hp;
+          v3Checks += 1;
+          if (percent < 0.07 || percent > 0.16) v3Bad += 1;
+        }
+        if (classId === 'warrior' && stage === 1 && wave === 1) {
+          const mageEncounter = generateEncounter('v3-test', 1, 1, 'mage');
+          classStatsDiffer = encounter.monsters[0]?.atk !== mageEncounter.monsters[0]?.atk;
+        }
+      }
+    }
+  }
+  check('A 方案每击占参考生命 7%–16%', v3Bad === 0, v3Bad ? `偏差 ${v3Bad}/${v3Checks}` : `${v3Checks} 个怪物`);
+  check('A 方案怪物随职业变化', classStatsDiffer);
 
   log('');
   log('## 编制');

@@ -1,4 +1,4 @@
-﻿/** 关卡编制与掉落预掷。编制以锁定表为准：巨魔占 2 个怪物位。 */
+/** 关卡编制与掉落预掷。编制以锁定表为准：巨魔占 2 个怪物位。 */
 
 import {
   COLORS,
@@ -18,7 +18,14 @@ import {
   type StageDef,
 } from './types.ts';
 import { createRng, pick } from './rng.ts';
-import { applyItemAffix, calculateItemStats, createItemInstance } from './equipment.ts';
+import {
+  applyItemAffix,
+  calculateItemStats,
+  createItemInstance,
+  referencePanelFor,
+  type PlayerPanel,
+} from './equipment.ts';
+import { baseDamage } from './rules.ts';
 
 /** 第 2 小结合法编制：2 位小怪（可重复）、一只巨魔、或巨魔+一只小怪。不要两只巨魔。 */
 export const WAVE2_TEMPLATES: ArchetypeId[][] = [
@@ -70,7 +77,26 @@ export type DropPlan = {
   chance: number;
 };
 
-export function monsterStats(archetype: Archetype, coeffs: StageDef, elite = false, finalBoss = false): MonsterStat {
+const V3_TARGET_HITS = 11;
+const V3_THREAT: Record<ArchetypeId, number> = {
+  assassin: 1.15,
+  'goblin-mage': 1,
+  troll: 0.8,
+};
+const V3_HP_FACTOR: Record<ArchetypeId, number> = {
+  assassin: 1,
+  'goblin-mage': 0.9,
+  troll: 1.5,
+};
+
+export function monsterStats(
+  archetype: Archetype,
+  coeffs: StageDef,
+  elite = false,
+  finalBoss = false,
+  reference?: PlayerPanel,
+  classId?: ClassId,
+): MonsterStat {
   let hpF = coeffs.hpCoeff;
   let defF = coeffs.defCoeff;
   let atkF = coeffs.atkCoeff;
@@ -85,6 +111,32 @@ export function monsterStats(archetype: Archetype, coeffs: StageDef, elite = fal
     atkF *= RULES.finalBossStatMult;
   }
   const displayName = monsterDisplayName(archetype, elite, finalBoss);
+
+  // A 方案：怪物强度从当前职业的关卡参考面板反推，保证各职业的挨打次数接近。
+  if (reference) {
+    const eliteMult = (elite ? RULES.eliteStatMult : 1) * (finalBoss ? RULES.finalBossStatMult : 1);
+    const def = Math.round(RULES.monsterDefBase * archetype.defCoeff * coeffs.defCoeff * eliteMult);
+    const playerDamage = baseDamage(reference.atk, def, reference.damageMult);
+    const killHits = classId === 'tank' ? 1 : 1.5;
+    const hp = Math.round(playerDamage * killHits * V3_HP_FACTOR[archetype.id] * eliteMult);
+    const hit = (reference.hp / V3_TARGET_HITS) * V3_THREAT[archetype.id] * ((100 + reference.def) / 100);
+    const atk = Math.round(hit * eliteMult);
+    return {
+      id: archetype.id,
+      name: archetype.name,
+      displayName,
+      short: archetype.short,
+      hp,
+      def,
+      atk,
+      spd: archetype.spd,
+      elite: Boolean(elite),
+      finalBoss: Boolean(finalBoss),
+      slots: archetype.slots,
+      archetype,
+    };
+  }
+
   return {
     id: archetype.id,
     name: archetype.name,
@@ -117,15 +169,16 @@ export function pickWaveMonsterIds(rng: () => number, wave: number): ArchetypeId
   return pick(rng, WAVE2_TEMPLATES).slice();
 }
 
-export function generateEncounter(runSeed: string, stage: number, wave: number): Encounter {
+export function generateEncounter(runSeed: string, stage: number, wave: number, classId?: ClassId): Encounter {
   if (wave < 1 || wave > 3) throw new Error(`无效小结：${wave}`);
   const coeffs = getStage(stage);
   const elite = wave === 3;
   const finalBoss = stage === 7 && wave === 3;
+  const reference = classId ? referencePanelFor(classId, stage) : undefined;
   const rng = createRng(runSeed, 'encounter', stage, wave);
   const ids = pickWaveMonsterIds(rng, wave);
   const monsters = ids.map((id, index) => {
-    const stats = monsterStats(getArchetype(id), coeffs, elite, finalBoss);
+    const stats = monsterStats(getArchetype(id), coeffs, elite, finalBoss, reference, classId);
     return { ...stats, index };
   });
   return {

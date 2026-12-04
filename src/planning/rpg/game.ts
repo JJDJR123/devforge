@@ -1,4 +1,4 @@
-﻿/** 关卡流程、掉落、背包、层末换装与存档。规则以锁定 v2 为准。 */
+/** 关卡流程、掉落、背包、层末换装与存档。规则以锁定 v2 为准。 */
 
 import {
   BAG_CAPACITY,
@@ -155,7 +155,7 @@ export function createRun({
 }
 
 export function prepareWave(state: RunState): RunState {
-  const encounter = generateEncounter(state.seed, state.stage, state.wave);
+  const encounter = generateEncounter(state.seed, state.stage, state.wave, state.classId);
   const dropPlan = rollDropPlan(state.seed, state.stage, state.wave, state.classId, state.entry);
   return {
     ...state,
