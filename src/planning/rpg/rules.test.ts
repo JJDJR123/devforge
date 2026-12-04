@@ -37,9 +37,12 @@ import {
   discardPendingLoot,
   enterBattle,
   enterNode,
+  enterStage,
+  canEnterStage,
   equipFromBag,
   equipPendingLoot,
   frontier,
+  canEnter,
   hasSave,
   loadRun,
   playerPanel,
@@ -407,7 +410,7 @@ check('开局不带装备且暴击为 0', (() => {
   check('存档写入 planning.rpgGame.v1', storage.keys.length === 1 && storage.keys[0] === SAVE_KEY && hasSave(storage));
   const loaded = loadRun(storage);
   check('读档后可续关', Boolean(loaded) && loaded!.seed === retried.seed && loaded!.stage === 1 && loaded!.classId === 'tank');
-  check('存档版本为 v2', JSON.parse(storage.getItem(SAVE_KEY) || '{}').version === SAVE_VERSION);
+  check('存档版本为当前规则', JSON.parse(storage.getItem(SAVE_KEY) || '{}').version === SAVE_VERSION);
   check('不会写入旧工作台 key', storage.getItem('planning.rpgModels.v1') == null);
 
   const legacy = memoryStorage();
@@ -415,6 +418,11 @@ check('开局不带装备且暴击为 0', (() => {
   legacy.setItem('planning.rpgModels.v1', 'keep-workbench');
   check('旧 v1 存档不能按旧状态继续', loadRun(legacy) == null && !hasSave(legacy));
   check('丢弃旧存档时不动工作台 key', legacy.getItem('planning.rpgModels.v1') === 'keep-workbench');
+  const legacyWavePick = memoryStorage();
+  legacyWavePick.setItem(SAVE_KEY, JSON.stringify({ version: 2, seed: 'old-wave-pick', classId: 'warrior', stage: 1, wave: 2 }));
+  legacyWavePick.setItem('planning.rpgModels.v1', 'keep-workbench');
+  check('旧的按小结进图存档不能继续', loadRun(legacyWavePick) == null && !hasSave(legacyWavePick));
+  check('丢弃按小结进图的存档时不动工作台 key', legacyWavePick.getItem('planning.rpgModels.v1') === 'keep-workbench');
 
   let dropRun = createRun({ classId: 'mage', seed: 'loot-class-seed', startedAt: 3 });
   dropRun = {
@@ -441,15 +449,43 @@ check('开局不带装备且暴击为 0', (() => {
   check('连续进入下一小结仍不回血', chained.status === 'brief' && chained.wave === 2 && chained.hp === 17 && chained.chain === true);
   const mapped = returnToMap(wounded);
   check('回到地图后满血', mapped.status === 'map' && mapped.hp === playerPanel(mapped).hp);
-  const replay = enterNode(mapped, 1, 1);
-  check('已通小结可从地图重打且满血', replay.replaying === true && replay.hp === playerPanel(replay).hp && replay.entry === 2);
+  const lowMap = { ...mapped, hp: 5 };
+  check('地图不能直接选小结', canEnter(lowMap, 1, 2) === false && canEnter(lowMap, 1, 3) === false && canEnterStage(lowMap, 1) === true);
+  check('未解锁的关不能进', canEnterStage(lowMap, 2) === false);
+  const refused = enterNode(lowMap, 1, 2);
+  check('从地图进入第 2 小结会被拒绝', refused.status === 'map' && refused.wave === 1 && Boolean(refused.error));
+  const replay = enterStage(lowMap, 1);
+  check('每次从地图进入都从第 1 小结满血开始', replay.wave === 1 && replay.chain === false && replay.hp === playerPanel(replay).hp && replay.entry === 2);
   const farmed = discardPendingLoot({
     ...replay,
     status: 'loot',
     hp: 8,
     pendingLoot: sampleLoot,
+    replaying: true,
+    clearedStage: 1,
+    clearedWave: 3,
   });
-  check('重打胜利后回到地图', farmed.status === 'map' && farmed.hp === playerPanel(farmed).hp);
+  check('重打第 1 小结后可以继续，不强制回地图', farmed.status === 'between' && farmed.hp === 8);
+  const farmWave2 = continueChain(farmed);
+  check('重打已通关可以连进第 2 小结且不回血', farmWave2.status === 'brief' && farmWave2.wave === 2 && farmWave2.hp === 8 && farmWave2.chain === true);
+  const farmWave3 = continueChain(discardPendingLoot({
+    ...farmWave2,
+    status: 'loot',
+    wave: 2,
+    hp: 6,
+    pendingLoot: sampleLoot,
+    replaying: true,
+  }));
+  check('重打已通关可以连进第 3 小结', farmWave3.status === 'brief' && farmWave3.wave === 3 && farmWave3.hp === 6);
+  const farmEnd = discardPendingLoot({
+    ...farmWave3,
+    status: 'loot',
+    wave: 3,
+    hp: 4,
+    pendingLoot: sampleLoot,
+    replaying: true,
+  });
+  check('重打到第 3 小结仍回满并可换装', farmEnd.status === 'rest' && farmEnd.hp === playerPanel(farmEnd).hp);
   const stageEnd = discardPendingLoot({
     ...wounded,
     stage: 2,
@@ -495,7 +531,7 @@ check('开局不带装备且暴击为 0', (() => {
         reason = '没有下一小结';
         break;
       }
-      smoke = enterNode(smoke.status === 'rest' ? continueFromRest(smoke) : smoke, node.stage, node.wave);
+      smoke = enterStage(smoke.status === 'rest' ? continueFromRest(smoke) : smoke, node.stage);
       continue;
     }
     if (smoke.status === 'brief') {

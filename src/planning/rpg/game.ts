@@ -18,7 +18,7 @@ import { performPlayerAttack, selectTarget, startBattle, type BattleReason, type
 
 export { SAVE_KEY, BAG_CAPACITY };
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type RunStats = {
   actions: number;
@@ -94,11 +94,15 @@ export function frontier(state: RunState): { stage: number; wave: number } | nul
   return { stage: state.clearedStage + 1, wave: 1 };
 }
 
+export function canEnterStage(state: RunState, stage: number): boolean {
+  if (stage < 1 || stage > 7) return false;
+  if (stage === 1) return true;
+  return isCleared(state, stage - 1, 3);
+}
+
+/** 地图只选关。不能直接进入第 2、第 3 小结。 */
 export function canEnter(state: RunState, stage: number, wave: number): boolean {
-  if (stage < 1 || stage > 7 || wave < 1 || wave > 3) return false;
-  if (isCleared(state, stage, wave)) return true;
-  const next = frontier(state);
-  return Boolean(next && next.stage === stage && next.wave === wave);
+  return wave === 1 && canEnterStage(state, stage);
 }
 
 function nodeKey(stage: number, wave: number): string {
@@ -166,9 +170,10 @@ export function prepareWave(state: RunState): RunState {
   };
 }
 
-export function enterNode(state: RunState, stage: number, wave: number): RunState {
+export function enterStage(state: RunState, stage: number): RunState {
   if (state.status !== 'map' && state.status !== 'rest') return state;
-  if (!canEnter(state, stage, wave)) return { ...state, error: '还不能进入这一小结。' };
+  if (!canEnterStage(state, stage)) return { ...state, error: '还不能进入这一关。' };
+  const wave = 1;
   const key = nodeKey(stage, wave);
   const entry = (state.visits[key] ?? 0) + 1;
   const panel = playerPanel(state);
@@ -183,6 +188,11 @@ export function enterNode(state: RunState, stage: number, wave: number): RunStat
     visits: { ...state.visits, [key]: entry },
     retryCount: 0,
   });
+}
+
+export function enterNode(state: RunState, stage: number, wave: number): RunState {
+  if (wave !== 1) return { ...state, error: '从地图进入必须从第 1 小结开始。' };
+  return enterStage(state, stage);
 }
 
 export function enterBattle(state: RunState): RunState {
@@ -241,10 +251,13 @@ function recordBattleStats(state: RunState, battle: BattleState): RunState {
 }
 
 function handleVictory(state: RunState): RunState {
-  const already = state.replaying || isCleared(state, state.stage, state.wave);
-  const progressed: RunState = already
-    ? { ...state, replaying: true }
-    : { ...state, replaying: false, clearedStage: state.stage, clearedWave: state.wave };
+  const already = isCleared(state, state.stage, state.wave);
+  const progressed: RunState = {
+    ...state,
+    replaying: already,
+    clearedStage: already ? state.clearedStage : state.stage,
+    clearedWave: already ? state.clearedWave : state.wave,
+  };
   const plan = progressed.dropPlan;
   if (plan?.willDrop && plan.item) {
     return { ...progressed, status: 'loot', pendingLoot: plan.item, error: null };
@@ -324,7 +337,7 @@ function finishClear(state: RunState): RunState {
       error: null,
     };
   }
-  if (!state.replaying && state.wave === 3) {
+  if (state.wave === 3) {
     return {
       ...state,
       status: 'rest',
@@ -334,24 +347,11 @@ function finishClear(state: RunState): RunState {
       error: null,
     };
   }
-  if (!state.replaying && state.wave < 3) {
-    return {
-      ...state,
-      status: 'between',
-      pendingLoot: null,
-      chain: true,
-      error: null,
-    };
-  }
   return {
     ...state,
-    status: 'map',
-    hp: panel.hp,
+    status: 'between',
     pendingLoot: null,
-    encounter: null,
-    battle: null,
-    dropPlan: null,
-    chain: false,
+    chain: true,
     error: null,
   };
 }
@@ -364,7 +364,7 @@ export function continueChain(state: RunState): RunState {
   return prepareWave({
     ...state,
     wave,
-    replaying: false,
+    replaying: isCleared(state, state.stage, wave),
     chain: true,
     entry,
     visits: { ...state.visits, [key]: entry },
@@ -417,7 +417,7 @@ export function retryDefeat(state: RunState): RunState {
 }
 
 export type SavedRun = {
-  version: 2;
+  version: 3;
   seed: string;
   classId: ClassId;
   className: string;

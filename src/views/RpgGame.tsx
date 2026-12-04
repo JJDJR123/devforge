@@ -15,7 +15,7 @@ import { formatCritRate } from '../planning/rpg/rules';
 import { previewTimeline } from '../planning/rpg/battle';
 import {
   attack,
-  canEnter,
+  canEnterStage,
   chooseTarget,
   clearSave,
   continueChain,
@@ -24,7 +24,7 @@ import {
   discardBagItem,
   discardPendingLoot,
   enterBattle,
-  enterNode,
+  enterStage,
   equipFromBag,
   equipPendingLoot,
   formatDuration,
@@ -180,7 +180,7 @@ export function RpgGame() {
       {run?.status === 'map' ? (
         <MapScreen
           run={run}
-          onEnter={(stage, wave) => applyRun(enterNode(run, stage, wave))}
+          onEnter={(stage) => applyRun(enterStage(run, stage))}
           onBag={() => setBagOpen(true)}
         />
       ) : null}
@@ -224,7 +224,7 @@ export function RpgGame() {
           onNext={() => {
             const next = frontier(run);
             if (!next) return;
-            applyRun(enterNode(run, next.stage, next.wave));
+            applyRun(enterStage(run, next.stage));
           }}
           onMap={() => applyRun(continueFromRest(run))}
           onBag={() => setBagOpen(true)}
@@ -358,35 +358,32 @@ function MapScreen({
   onBag,
 }: {
   run: RunState;
-  onEnter: (stage: number, wave: number) => void;
+  onEnter: (stage: number) => void;
   onBag: () => void;
 }) {
   const panel = playerPanel(run);
+  const currentStage = frontier(run)?.stage ?? null;
   return (
     <div className="rpg-block">
       <p className="rpg-rule">{rule('关卡地图')}</p>
       <h1>{run.className}</h1>
       <p className="rpg-line">{progressText(run)}</p>
+      <p className="rpg-line">地图只选择关卡。每次进入都从该关第 1 小结开始，并且满血。</p>
       <p className="rpg-line">{lifeLine(run.hp, panel.hp)}</p>
       <StatLine atk={panel.atk} def={panel.def} spd={panel.spd} crit={formatCritRate(panel.crit)} />
       <p className="rpg-line">身上 {SLOTS.map((slot) => `${SLOT_NAMES[slot]}:${run.equipped[slot]?.name ?? '无'}`).join('  ')}</p>
-      {[1, 2, 3, 4, 5, 6, 7].map((stage) => (
-        <div className="rpg-map-row" key={stage}>
-          <span>第 {stage} 关</span>
-          {[1, 2, 3].map((wave) => {
-            const open = canEnter(run, stage, wave);
-            const cleared = isCleared(run, stage, wave);
-            const current = frontier(run)?.stage === stage && frontier(run)?.wave === wave;
-            const label = stage === 7 && wave === 3 ? '最终战' : `小结 ${wave}`;
-            const mark = cleared ? '已通过' : current ? '当前' : '未开放';
-            return open ? (
-              <Cmd key={wave} label={`${label} ${mark}`} onClick={() => onEnter(stage, wave)} />
-            ) : (
-              <span key={wave} className="rpg-muted"> {label} {mark}</span>
-            );
-          })}
-        </div>
-      ))}
+      {[1, 2, 3, 4, 5, 6, 7].map((stage) => {
+        const open = canEnterStage(run, stage);
+        const cleared = isCleared(run, stage, 3);
+        const current = currentStage === stage;
+        const mark = cleared ? '已通过' : current ? '当前' : '未开放';
+        const name = stage === 7 ? `第 ${stage} 关 最终战` : `第 ${stage} 关`;
+        return (
+          <p className="rpg-line" key={stage}>
+            {open ? <Cmd label={`${name} ${mark}`} onClick={() => onEnter(stage)} /> : <span className="rpg-muted">{name} {mark}</span>}
+          </p>
+        );
+      })}
       <div className="rpg-actions">
         <Cmd label={`背包 ${run.bag.length}/${BAG_CAPACITY}`} onClick={onBag} />
       </div>
@@ -555,7 +552,7 @@ function BetweenScreen({ run, onNext, onMap }: { run: RunState; onNext: () => vo
     <div className="rpg-block">
       <p className="rpg-rule">{rule('小结结束')}</p>
       <h1>小结结束</h1>
-      <p className="rpg-line">前两小结不回复生命。可以继续下一小结，或回到地图。</p>
+      <p className="rpg-line">前两小结不回复生命。可以继续下一小结，或回到地图。回到地图后再进这一关，会从第 1 小结重新开始。</p>
       <p className="rpg-line">{lifeLine(run.hp, panel.hp)}</p>
       <div className="rpg-actions">
         <Cmd label="继续下一小结" onClick={onNext} />
