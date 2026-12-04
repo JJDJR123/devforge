@@ -1,4 +1,4 @@
-﻿/** 规则验收。运行：pnpm test:rpg */
+/** 规则验收。运行：pnpm test:rpg */
 
 import {
   BAG_CAPACITY,
@@ -49,7 +49,6 @@ import {
   hydrateState,
   loadRun,
   playerPanel,
-  retryDefeat,
   returnToMap,
   saveRun,
   storePendingLoot,
@@ -312,7 +311,7 @@ check('开局不带装备且暴击为 0', (() => {
   check('校验函数拒绝四位编制与双巨魔', illegal === false);
 
   log('');
-  log('## 背包、掉落、重试与存档');
+  log('## 背包、掉落、死亡与存档');
   check('存档 key 为 planning.rpgGame.v1', SAVE_KEY === 'planning.rpgGame.v1');
 
   const dropClasses = new Set<string>();
@@ -421,23 +420,16 @@ check('开局不带装备且暴击为 0', (() => {
       ? { ...fight.battle, status: 'defeat', player: { ...fight.battle.player, hp: 0 } }
       : fight.battle,
   };
-  const retried = retryDefeat(fight);
-  const panelHp = playerPanel(retried).hp;
-  check('失败重试后满血', retried.hp === panelHp && retried.status === 'brief');
-  check('失败重试保留装备和背包', retried.equipped.helmet?.uid === fight.equipped.helmet?.uid);
-  check(
-    '失败重试不重新掷掉落',
-    Boolean(retried.dropPlan)
-      && retried.dropPlan!.willDrop === planned?.willDrop
-      && retried.dropPlan!.item?.uid === planned?.item?.uid
-      && retried.entry === fight.entry,
-  );
-  check('未通过的小结失败后不能回地图', returnToMap(fight).status === 'defeat');
+  const mapAfterDeath = returnToMap(fight);
+  const panelHp = playerPanel(mapAfterDeath).hp;
+  check('死亡后回到地图并满血', mapAfterDeath.status === 'map' && mapAfterDeath.hp === panelHp);
+  check('死亡回地图保留装备和背包', mapAfterDeath.equipped.helmet?.uid === fight.equipped.helmet?.uid);
+  check('死亡回地图不保留掉落/当前波', mapAfterDeath.dropPlan === null && mapAfterDeath.pendingLoot === null && mapAfterDeath.battle === null);
 
-  saveRun(retried, storage);
+  saveRun(mapAfterDeath, storage);
   check('存档写入 planning.rpgGame.v1', storage.keys.length === 1 && storage.keys[0] === SAVE_KEY && hasSave(storage));
   const loaded = loadRun(storage);
-  check('读档后可续关', Boolean(loaded) && loaded!.seed === retried.seed && loaded!.stage === 1 && loaded!.classId === 'tank');
+  check('读档后可续关', Boolean(loaded) && loaded!.seed === mapAfterDeath.seed && loaded!.stage === 1 && loaded!.classId === 'tank');
   check('存档版本为当前规则', JSON.parse(storage.getItem(SAVE_KEY) || '{}').version === SAVE_VERSION);
   check('不会写入旧工作台 key', storage.getItem('planning.rpgModels.v1') == null);
 

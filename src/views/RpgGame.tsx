@@ -36,7 +36,6 @@ import {
   serializableState,
   type SavedRun,
   playerPanel,
-  retryDefeat,
   returnToMap,
   runDurationMs,
   storePendingLoot,
@@ -161,10 +160,11 @@ export function RpgGame() {
   const saved = !run && screen === 'title' ? (user ? cloudSave : null) : null;
 
   function applyRun(next: RunState) {
-    if (next.status !== 'battle') setAutoPlay(false);
-    setNotice(next.error ?? '');
-    persistCloud(next);
-    setRun(next);
+    const resolved = next.status === 'defeat' ? returnToMap(next) : next;
+    if (resolved.status !== 'battle') setAutoPlay(false);
+    setNotice(next.status === 'defeat' ? '战斗失败，已返回地图。' : resolved.error ?? '');
+    persistCloud(resolved);
+    setRun(resolved);
   }
 
   useEffect(() => {
@@ -179,10 +179,7 @@ export function RpgGame() {
         setAutoPlay(false);
         return;
       }
-      if (next.status !== 'battle') setAutoPlay(false);
-      setNotice(next.error ?? '');
-      persistCloud(next);
-      setRun(next);
+      applyRun(next);
     }, 420);
     return () => window.clearTimeout(timer);
   }, [autoPlay, run]);
@@ -245,6 +242,7 @@ export function RpgGame() {
       {run?.status === 'map' ? (
         <MapScreen
           run={run}
+          notice={notice}
           onEnter={(stage, wave) => applyRun(enterNode(run, stage, wave))}
           onBag={() => setBagOpen(true)}
         />
@@ -293,13 +291,6 @@ export function RpgGame() {
           }}
           onMap={() => applyRun(continueFromRest(run))}
           onBag={() => setBagOpen(true)}
-        />
-      ) : null}
-      {run?.status === 'defeat' ? (
-        <DefeatScreen
-          run={run}
-          onRetry={() => applyRun(enterBattle(retryDefeat(run)))}
-          onMap={run.replaying ? () => applyRun(returnToMap(run)) : undefined}
         />
       ) : null}
       {run?.status === 'victory' ? (
@@ -605,10 +596,12 @@ function MonsterLine({
 
 function MapScreen({
   run,
+  notice,
   onEnter,
   onBag,
 }: {
   run: RunState;
+  notice: string;
   onEnter: (stage: number, wave: number) => void;
   onBag: () => void;
 }) {
@@ -618,6 +611,7 @@ function MapScreen({
       <p className="rpg-rule">{rule('关卡地图')}</p>
       <h1>{run.className}</h1>
       <p className="rpg-line">{progressText(run)}</p>
+      {notice ? <p className="rpg-line rpg-red">{notice}</p> : null}
       <p className="rpg-line">{lifeLine(run.hp, panel.hp)}</p>
       <StatLine atk={panel.atk} def={panel.def} spd={panel.spd} crit={formatCritRate(panel.crit)} targetDef={30} targetLabel="30 防御基准" />
       <p className="rpg-line">身上 {SLOTS.map((slot) => `${SLOT_NAMES[slot]}:${run.equipped[slot]?.name ?? '无'}`).join('  ')}</p>
@@ -874,32 +868,6 @@ function RestScreen({
         {next ? <Cmd label="进入下一关" onClick={onNext} /> : null}
         <Cmd label="返回地图" onClick={onMap} />
         <Cmd label={`背包 ${run.bag.length}/${BAG_CAPACITY}`} onClick={onBag} />
-      </div>
-    </div>
-  );
-}
-
-function DefeatScreen({
-  run,
-  onRetry,
-  onMap,
-}: {
-  run: RunState;
-  onRetry: () => void;
-  onMap?: () => void;
-}) {
-  const reason = run.battle?.reason ?? run.defeatReason;
-  return (
-    <div className="rpg-block">
-      <p className="rpg-rule">{rule('战斗失败')}</p>
-      <h1>战斗失败</h1>
-      <p className="rpg-line">
-        {reason === 'timeout' ? '行动次数达到上限。' : '生命已经耗尽。'}
-        重试会满血再战，保留装备和背包，不重新掉落。
-      </p>
-      <div className="rpg-actions">
-        <Cmd label="重试" onClick={onRetry} />
-        {onMap ? <Cmd label="返回地图" onClick={onMap} /> : null}
       </div>
     </div>
   );

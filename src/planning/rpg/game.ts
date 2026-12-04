@@ -375,9 +375,6 @@ export function continueChain(state: RunState): RunState {
 
 export function returnToMap(state: RunState): RunState {
   if (state.status === 'map') return state;
-  if (state.status === 'defeat' && !state.replaying) {
-    return { ...state, error: '当前小结还没通过，不能回到地图。' };
-  }
   if (!['brief', 'between', 'rest', 'defeat'].includes(state.status)) return state;
   const panel = playerPanel(state);
   return {
@@ -397,23 +394,6 @@ export function returnToMap(state: RunState): RunState {
 export function continueFromRest(state: RunState): RunState {
   if (state.status !== 'rest') return state;
   return returnToMap(state);
-}
-
-export function retryDefeat(state: RunState): RunState {
-  if (state.status !== 'defeat') return state;
-  const panel = playerPanel(state);
-  return {
-    ...state,
-    status: 'brief',
-    hp: panel.hp,
-    battle: null,
-    pendingLoot: null,
-    waveStartHp: panel.hp,
-    retryCount: state.retryCount + 1,
-    stats: { ...state.stats, retries: state.stats.retries + 1 },
-    error: null,
-    defeatReason: null,
-  };
 }
 
 export type SavedRun = {
