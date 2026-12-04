@@ -432,6 +432,158 @@ export function runGuaranteeTest(model: RpgModel): { total: number; wins: number
   return { total, wins, failures };
 }
 
+export type GuaranteeCell = {
+  classId: RpgClassId;
+  className: string;
+  colors: Record<RpgSlot, RpgColor>;
+  margin: number;
+  playerTtk: number;
+  monsterTtk: number;
+  worstTier: number;
+  worstMonster: string;
+  wins: number;
+  total: number;
+};
+
+export type GuaranteeMatrix = {
+  cells: GuaranteeCell[];
+  total: number;
+  passes: number;
+  totalBattles: number;
+  wonBattles: number;
+  worst: GuaranteeCell | null;
+  worstCells: GuaranteeCell[];
+  allPass: boolean;
+};
+
+export type CoefficientComparisonRow = {
+  classId: RpgClassId;
+  className: string;
+  fromMargin: number;
+  toMargin: number;
+  drop: number;
+};
+
+export type CoefficientComparison = {
+  from: number;
+  to: number;
+  rows: CoefficientComparisonRow[];
+  worstClass: CoefficientComparisonRow | null;
+  fromWorst: GuaranteeCell | null;
+  toWorst: GuaranteeCell | null;
+};
+
+/**
+ * 81 格 = 3 职业 × 27 个颜色组合。
+ * 每格对 3 个品级 × 3 种怪物做最坏抖动测试，取余量最小的一场作为该格结果。
+ * 余量 = 怪物 TTK - 玩家 TTK；负数表示玩家在击杀前会先死。
+ */
+export function runGuaranteeMatrix(model: RpgModel): GuaranteeMatrix {
+  const colors = Object.keys(COLOR_CODES) as RpgColor[];
+  const cells: GuaranteeCell[] = [];
+  let totalBattles = 0;
+  let wonBattles = 0;
+
+  for (const character of model.classes) {
+    const base = classBaseStats(character);
+    const corrections = character.corrections || { hp: 1, def: 1, atk: 1, damage: 1 };
+    for (const helmetColor of colors) {
+      for (const armorColor of colors) {
+        for (const bootsColor of colors) {
+          const picked = { helmet: helmetColor, armor: armorColor, boots: bootsColor };
+          let cell: GuaranteeCell | null = null;
+          for (let tier = 1; tier <= model.config.maxTier; tier += 1) {
+            const items = (Object.keys(picked) as RpgSlot[]).map((slot) => {
+              const item = model.equipment.find((entry) => entry.tier === tier && entry.color === picked[slot] && entry.slot === slot && entry.classId === character.id);
+              return item ? calculateItemStats(model, item, 'worst') : null;
+            });
+            if (items.some((item) => !item)) continue;
+            const gear = items.reduce((acc, item) => ({ hp: acc.hp + item!.hp, def: acc.def + item!.def, atk: acc.atk + item!.atk }), { hp: 0, def: 0, atk: 0 });
+            const stats = {
+              hp: Math.round((base.hp + gear.hp) * corrections.hp),
+              def: Math.round((base.def + gear.def) * corrections.def),
+              atk: Math.round((base.atk + gear.atk) * corrections.atk),
+            };
+            for (const archetype of model.archetypes) {
+              totalBattles += 1;
+              const monster = generateMonster(archetype, tier, model.config.monsterScales?.[tier] ?? 1);
+              const forecast = forecastBattle(stats, monster, model.config.defenseCoefficient, corrections.damage);
+              const margin = forecast.monsterTtk - forecast.playerTtk;
+              const won = forecast.winner === 'player';
+              if (won) wonBattles += 1;
+              if (!cell) {
+                cell = {
+                  classId: character.id,
+                  className: character.name,
+                  colors: picked,
+                  margin,
+                  playerTtk: forecast.playerTtk,
+                  monsterTtk: forecast.monsterTtk,
+                  worstTier: tier,
+                  worstMonster: monster.name,
+                  wins: won ? 1 : 0,
+                  total: 1,
+                };
+              } else {
+                cell.total += 1;
+                if (won) cell.wins += 1;
+                if (margin < cell.margin || (margin === cell.margin && forecast.playerTtk > cell.playerTtk)) {
+                  cell.margin = margin;
+                  cell.playerTtk = forecast.playerTtk;
+                  cell.monsterTtk = forecast.monsterTtk;
+                  cell.worstTier = tier;
+                  cell.worstMonster = monster.name;
+                }
+              }
+            }
+          }
+          if (cell) cells.push(cell);
+        }
+      }
+    }
+  }
+
+  const sorted = [...cells].sort((a, b) => a.margin - b.margin || b.playerTtk - a.playerTtk);
+  return {
+    cells,
+    total: cells.length,
+    passes: cells.filter((cell) => cell.wins === cell.total).length,
+    totalBattles,
+    wonBattles,
+    worst: sorted[0] || null,
+    worstCells: sorted.slice(0, 3),
+    allPass: cells.length > 0 && cells.every((cell) => cell.wins === cell.total),
+  };
+}
+
+export function compareCoefficient(model: RpgModel, from = 1, to = 2): CoefficientComparison {
+  const fromMatrix = runGuaranteeMatrix({ ...model, config: { ...model.config, defenseCoefficient: from } });
+  const toMatrix = runGuaranteeMatrix({ ...model, config: { ...model.config, defenseCoefficient: to } });
+  const rows = model.classes.map((character) => {
+    const fromCells = fromMatrix.cells.filter((cell) => cell.classId === character.id);
+    const toCells = toMatrix.cells.filter((cell) => cell.classId === character.id);
+    const fromMargin = fromCells.reduce((min, cell) => Math.min(min, cell.margin), Infinity);
+    const toMargin = toCells.reduce((min, cell) => Math.min(min, cell.margin), Infinity);
+    const safeFrom = Number.isFinite(fromMargin) ? fromMargin : 0;
+    const safeTo = Number.isFinite(toMargin) ? toMargin : 0;
+    return {
+      classId: character.id,
+      className: character.name,
+      fromMargin: safeFrom,
+      toMargin: safeTo,
+      drop: safeFrom - safeTo,
+    };
+  }).sort((a, b) => b.drop - a.drop);
+  return {
+    from,
+    to,
+    rows,
+    worstClass: rows[0] || null,
+    fromWorst: fromMatrix.worst,
+    toWorst: toMatrix.worst,
+  };
+}
+
 export function equipmentForClass(model: RpgModel, classId: RpgClassId): RpgEquipment[] {
   return model.equipment.filter((item) => item.classId === classId);
 }

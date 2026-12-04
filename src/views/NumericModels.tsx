@@ -33,7 +33,8 @@ import {
   loadModels,
   parseEquipmentId,
   playerStats,
-  runGuaranteeTest,
+  compareCoefficient,
+  runGuaranteeMatrix,
   saveModels,
   type BattleState,
   type ClassCorrection,
@@ -45,6 +46,7 @@ import {
   type RpgSlot,
   type RpgStat,
 } from '../planning/rpgModel';
+import { CoefficientCounterexample, GuaranteeMatrix, ModelBoundary, ParameterReasons, ProofSummary } from '../components/RpgProof';
 import '../styles/numeric-models.css';
 
 const ANCHOR_DOC = `/docs/${encodeURIComponent('数值理论-锚点.md')}`;
@@ -167,11 +169,12 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'equipment' | 'classes' | 'monsters'>('equipment');
-  const [test, setTest] = useState<ReturnType<typeof runGuaranteeTest> | null>(null);
-  const [testing, setTesting] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const character = model.classes.find((item) => item.id === classId) || model.classes[0];
   const itemsById = useMemo(() => new Map(model.equipment.map((item) => [item.id, item])), [model.equipment]);
+  const guaranteeMatrix = useMemo(() => runGuaranteeMatrix(model), [model]);
+  const coefficientComparison = useMemo(() => compareCoefficient(model, 1, 2), [model]);
+  const sharpCoefficientComparison = useMemo(() => compareCoefficient(model, 1, 0.2), [model]);
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
@@ -193,7 +196,6 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     setBattle(null);
     setBuildInfo(null);
     setPlaying(false);
-    setTest(null);
   }
 
   function setClass(next: RpgClassId) {
@@ -241,7 +243,6 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     setBattle(null);
     setBuildInfo(null);
     setPlaying(false);
-    setTest(null);
   }
 
   function updateCorrection(classIdToEdit: RpgClassId, key: keyof ClassCorrection, value: number) {
@@ -253,12 +254,10 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     setBattle(null);
     setBuildInfo(null);
     setPlaying(false);
-    setTest(null);
   }
 
   function resetBattle() {
     setPlaying(false);
-    setTest(null);
     const build = resolveBuild();
     setError(build.missing.length ? `未找到 ${build.missing.join('、')}，对应装备属性按 0 计算。` : '');
     const itemStats = build.items.map((item) => calculateItemStats(model, item, 'random'));
@@ -292,14 +291,6 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     setPlaying((value) => !value);
   }
 
-  function runTest() {
-    setTesting(true);
-    window.setTimeout(() => {
-      setTest(runGuaranteeTest(model));
-      setTesting(false);
-    }, 20);
-  }
-
   const selectedArchetype = model.archetypes.find((item) => item.id === monsterId) || model.archetypes[0];
   const playerPreview = battle?.player;
   const monsterPreview = battle?.monster;
@@ -314,6 +305,8 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
         </div>
         <div className="rpg-detail-actions"><button type="button" className="btn btn-ghost" onClick={() => { void copyModelLink(); }}><Link2 size={13} /> {copied ? '已复制' : '复制链接'}</button><a className="btn btn-ghost" href={ANCHOR_DOC} target="_blank" rel="noreferrer"><FileText size={13} /> 锚定理论</a><button type="button" className="btn btn-ghost" onClick={() => navigate('/planning/numeric')}><Table2 size={13} /> Excel 实验台</button></div>
       </header>
+
+      <ProofSummary model={model} matrix={guaranteeMatrix} />
 
       <div className="rpg-workbench">
         <aside className="rpg-build-panel">
@@ -394,11 +387,8 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
             </div>
           </section>
 
-          <section className="rpg-guarantee">
-            <div><span className="rpg-panel-kicker">BALANCE / 必过检查</span><p>全职业 × 27 种颜色组合 × 同等级怪物 × 最坏 5% 抖动，200 回合内胜利。</p></div>
-            <button type="button" className="btn btn-ghost" onClick={runTest} disabled={testing}>{testing ? '测试中…' : '跑必过测试'}</button>
-            {test ? <div className={`rpg-test-result${test.failures.length ? ' is-bad' : ' is-good'}`}><strong>{test.wins}/{test.total} 通过</strong>{test.failures.slice(0, 2).map((failure) => <span key={`${failure.classId}-${failure.tier}-${failure.monster}`}>{failure.classId} v{failure.tier} · {failure.monster} · {failure.reason}</span>)}</div> : null}
-          </section>
+          <GuaranteeMatrix model={model} matrix={guaranteeMatrix} />
+          <CoefficientCounterexample comparison={coefficientComparison} sharpComparison={sharpCoefficientComparison} />
         </div>
       </div>
 
@@ -436,6 +426,8 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
         <div className="rpg-arena-foot"><span>当前怪物：{selectedArchetype.name} · 等级 {monsterLevel}</span><span>200 回合上限 · 玩家先手</span></div>
       </section>
 
+      <ParameterReasons model={model} />
+
       <section className="rpg-formula-notes">
         <div className="rpg-formula-notes-head"><span className="rpg-panel-kicker">RULES / 公式与规则</span><h2>这一局是怎么算出来的</h2></div>
         <div className="rpg-formula-grid">
@@ -449,6 +441,8 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
           <article><h3>必过条件</h3><p>全职业、27 种颜色组合、同等级怪物、最坏 5% 抖动，200 回合内玩家胜利。</p><code>玩家先手 · 200 回合上限</code></article>
         </div>
       </section>
+
+      <ModelBoundary model={model} />
     </section>
   );
 }
