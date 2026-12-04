@@ -1,9 +1,8 @@
-/** 关卡流程、掉落、背包、休息与存档。 */
+/** 关卡流程、掉落、背包、层末换装与存档。规则以锁定 v2 为准。 */
 
 import {
   BAG_CAPACITY,
   SAVE_KEY,
-  SLOTS,
   getClass,
   type ClassId,
   type ColorId,
@@ -13,12 +12,13 @@ import {
   type StorageLike,
 } from './types.ts';
 import { createRunSeed } from './rng.ts';
-import { restHeal } from './rules.ts';
-import { makeItem, panelFromLoadout, sortBag, startingSet, type PlayerPanel } from './equipment.ts';
+import { emptyEquipped, makeItem, panelFromLoadout, sortBag, type PlayerPanel } from './equipment.ts';
 import { generateEncounter, rollDropPlan, type DropPlan, type Encounter } from './encounters.ts';
 import { performPlayerAttack, selectTarget, startBattle, type BattleReason, type BattleState } from './battle.ts';
 
 export { SAVE_KEY, BAG_CAPACITY };
+
+export const SAVE_VERSION = 2;
 
 export type RunStats = {
   actions: number;
@@ -32,7 +32,7 @@ export type RunState = {
   seed: string;
   classId: ClassId;
   className: string;
-  startColor: ColorId;
+  startColor: ColorId | null;
   stage: number;
   wave: number;
   hp: number;
@@ -42,8 +42,6 @@ export type RunState = {
   startedAt: number;
   finishedAt?: number;
   stats: RunStats;
-  restHealed: boolean;
-  restAppliedHp: number | null;
   pendingLoot: Item | null;
   dropPlan: DropPlan | null;
   encounter: Encounter | null;
@@ -53,6 +51,12 @@ export type RunState = {
   itemSeq: number;
   error: string | null;
   defeatReason: BattleReason | null;
+  clearedStage: number;
+  clearedWave: number;
+  replaying: boolean;
+  chain: boolean;
+  entry: number;
+  visits: Record<string, number>;
 };
 
 export function emptyStats(): RunStats {
@@ -68,33 +72,58 @@ export function isBagFull(state: RunState): boolean {
 }
 
 export function canEquipLoot(state: RunState): boolean {
-  return Boolean(state.pendingLoot) && !isBagFull(state);
+  if (!state.pendingLoot) return false;
+  const old = state.equipped[state.pendingLoot.slot];
+  return !old || !isBagFull(state);
 }
 
 export function canStoreLoot(state: RunState): boolean {
   return Boolean(state.pendingLoot) && !isBagFull(state);
 }
 
+export function isCleared(state: RunState, stage: number, wave: number): boolean {
+  if (stage < state.clearedStage) return true;
+  return stage === state.clearedStage && wave <= state.clearedWave;
+}
+
+export function frontier(state: RunState): { stage: number; wave: number } | null {
+  if (state.clearedStage >= 7 && state.clearedWave >= 3) return null;
+  if (state.clearedStage <= 0) return { stage: 1, wave: 1 };
+  if (state.clearedWave < 3) return { stage: state.clearedStage, wave: state.clearedWave + 1 };
+  if (state.clearedStage >= 7) return null;
+  return { stage: state.clearedStage + 1, wave: 1 };
+}
+
+export function canEnter(state: RunState, stage: number, wave: number): boolean {
+  if (stage < 1 || stage > 7 || wave < 1 || wave > 3) return false;
+  if (isCleared(state, stage, wave)) return true;
+  const next = frontier(state);
+  return Boolean(next && next.stage === stage && next.wave === wave);
+}
+
+function nodeKey(stage: number, wave: number): string {
+  return `${stage}-${wave}`;
+}
+
 export function createRun({
   classId,
-  color,
   seed,
   startedAt,
 }: {
   classId: ClassId;
-  color: ColorId;
+  color?: ColorId;
   seed?: string;
   startedAt?: number;
 }): RunState {
   const character = getClass(classId);
   const runSeed = seed || createRunSeed();
-  const equipped = startingSet(classId, color, `start-${runSeed}`);
+  const equipped = emptyEquipped();
   const panel = panelFromLoadout(classId, equipped);
-  const state: RunState = {
+  return {
     seed: runSeed,
     classId,
     className: character.name,
-    startColor: color,
+    startColor: null,
     stage: 1,
     wave: 1,
     hp: panel.hp,
@@ -103,8 +132,6 @@ export function createRun({
     status: 'map',
     startedAt: startedAt ?? Date.now(),
     stats: emptyStats(),
-    restHealed: false,
-    restAppliedHp: null,
     pendingLoot: null,
     dropPlan: null,
     encounter: null,
@@ -114,25 +141,48 @@ export function createRun({
     itemSeq: 1,
     error: null,
     defeatReason: null,
+    clearedStage: 0,
+    clearedWave: 0,
+    replaying: false,
+    chain: false,
+    entry: 0,
+    visits: {},
   };
-  return prepareWave(state);
 }
 
 export function prepareWave(state: RunState): RunState {
   const encounter = generateEncounter(state.seed, state.stage, state.wave);
-  const dropPlan = rollDropPlan(state.seed, state.stage, state.wave, state.classId);
+  const dropPlan = rollDropPlan(state.seed, state.stage, state.wave, state.classId, state.entry);
   return {
     ...state,
-    status: 'map',
+    status: 'brief',
     encounter,
     dropPlan,
     pendingLoot: null,
     battle: null,
-    restHealed: false,
-    restAppliedHp: null,
     waveStartHp: state.hp,
     defeatReason: null,
+    error: null,
   };
+}
+
+export function enterNode(state: RunState, stage: number, wave: number): RunState {
+  if (state.status !== 'map' && state.status !== 'rest') return state;
+  if (!canEnter(state, stage, wave)) return { ...state, error: '还不能进入这一小结。' };
+  const key = nodeKey(stage, wave);
+  const entry = (state.visits[key] ?? 0) + 1;
+  const panel = playerPanel(state);
+  return prepareWave({
+    ...state,
+    stage,
+    wave,
+    hp: panel.hp,
+    replaying: isCleared(state, stage, wave),
+    chain: false,
+    entry,
+    visits: { ...state.visits, [key]: entry },
+    retryCount: 0,
+  });
 }
 
 export function enterBattle(state: RunState): RunState {
@@ -191,23 +241,27 @@ function recordBattleStats(state: RunState, battle: BattleState): RunState {
 }
 
 function handleVictory(state: RunState): RunState {
-  const plan = state.dropPlan;
+  const already = state.replaying || isCleared(state, state.stage, state.wave);
+  const progressed: RunState = already
+    ? { ...state, replaying: true }
+    : { ...state, replaying: false, clearedStage: state.stage, clearedWave: state.wave };
+  const plan = progressed.dropPlan;
   if (plan?.willDrop && plan.item) {
-    return { ...state, status: 'loot', pendingLoot: plan.item, battle: state.battle, error: null };
+    return { ...progressed, status: 'loot', pendingLoot: plan.item, error: null };
   }
-  return beginRestOrVictory(state);
+  return finishClear(progressed);
 }
 
 export function discardPendingLoot(state: RunState): RunState {
   if (state.status !== 'loot' || !state.pendingLoot) return state;
-  return beginRestOrVictory({ ...state, pendingLoot: null });
+  return finishClear({ ...state, pendingLoot: null });
 }
 
 export function storePendingLoot(state: RunState): RunState {
   if (state.status !== 'loot' || !state.pendingLoot) return { ...state, error: '没有可存入的掉落。' };
   if (isBagFull(state)) return { ...state, error: '背包已满，必须先丢弃一件背包物品。' };
   const bag = sortBag([...state.bag, state.pendingLoot]);
-  return beginRestOrVictory({
+  return finishClear({
     ...state,
     bag,
     pendingLoot: null,
@@ -218,15 +272,16 @@ export function storePendingLoot(state: RunState): RunState {
 
 export function equipPendingLoot(state: RunState): RunState {
   if (state.status !== 'loot' || !state.pendingLoot) return { ...state, error: '没有可装备的掉落。' };
-  if (isBagFull(state)) return { ...state, error: '背包已满，必须先丢弃一件背包物品。不能静默销毁旧装备。' };
   const loot = state.pendingLoot;
   const old = state.equipped[loot.slot];
-  if (!old) return { ...state, error: '必须始终穿着三个部位的装备。' };
+  if (old && isBagFull(state)) {
+    return { ...state, error: '背包已满，必须先丢弃一件背包物品。不能静默销毁旧装备。' };
+  }
   const equipped: Equipped = { ...state.equipped, [loot.slot]: loot };
-  const bag = sortBag([...state.bag, old]);
+  const bag = old ? sortBag([...state.bag, old]) : state.bag;
   const panel = panelFromLoadout(state.classId, equipped);
   const hp = Math.min(state.hp, panel.hp);
-  return beginRestOrVictory({
+  return finishClear({
     ...state,
     equipped,
     bag,
@@ -245,62 +300,103 @@ export function discardBagItem(state: RunState, uid: string): RunState {
 }
 
 export function equipFromBag(state: RunState, uid: string): RunState {
-  if (state.status !== 'rest' && state.status !== 'loot' && state.status !== 'map') {
-    return { ...state, error: '现在不能换装。' };
-  }
+  if (state.status !== 'rest') return { ...state, error: '现在不能换装。换装在每关第 3 小结结束后。' };
   const item = state.bag.find((bagItem) => bagItem.uid === uid);
   if (!item) return { ...state, error: '找不到要装备的物品。' };
   const old = state.equipped[item.slot];
-  if (!old) return { ...state, error: '必须始终穿着三个部位的装备。' };
-  const bag = sortBag([...state.bag.filter((bagItem) => bagItem.uid !== uid), old]);
+  const bag = sortBag(old
+    ? [...state.bag.filter((bagItem) => bagItem.uid !== uid), old]
+    : state.bag.filter((bagItem) => bagItem.uid !== uid));
   const equipped: Equipped = { ...state.equipped, [item.slot]: item };
   const panel = panelFromLoadout(state.classId, equipped);
-  const hp = Math.min(state.hp, panel.hp);
-  return { ...state, equipped, bag, hp, error: null };
+  return { ...state, equipped, bag, hp: panel.hp, error: null };
 }
 
-function beginRestOrVictory(state: RunState): RunState {
-  if (state.stage === 7 && state.wave === 3) {
+function finishClear(state: RunState): RunState {
+  const panel = playerPanel(state);
+  if (!state.replaying && state.stage === 7 && state.wave === 3) {
     return {
       ...state,
       status: 'victory',
+      hp: panel.hp,
       pendingLoot: null,
       finishedAt: Date.now(),
       error: null,
     };
   }
-  if (state.restHealed) {
-    return { ...state, status: 'rest', pendingLoot: null, error: null };
+  if (!state.replaying && state.wave === 3) {
+    return {
+      ...state,
+      status: 'rest',
+      hp: panel.hp,
+      pendingLoot: null,
+      chain: false,
+      error: null,
+    };
   }
-  const panel = playerPanel(state);
-  const hp = restHeal(Math.min(state.hp, panel.hp), panel.hp);
+  if (!state.replaying && state.wave < 3) {
+    return {
+      ...state,
+      status: 'between',
+      pendingLoot: null,
+      chain: true,
+      error: null,
+    };
+  }
   return {
     ...state,
-    status: 'rest',
+    status: 'map',
+    hp: panel.hp,
     pendingLoot: null,
-    hp,
-    restHealed: true,
-    restAppliedHp: hp,
+    encounter: null,
+    battle: null,
+    dropPlan: null,
+    chain: false,
     error: null,
+  };
+}
+
+export function continueChain(state: RunState): RunState {
+  if (state.status !== 'between' || state.wave >= 3) return state;
+  const wave = state.wave + 1;
+  const key = nodeKey(state.stage, wave);
+  const entry = (state.visits[key] ?? 0) + 1;
+  return prepareWave({
+    ...state,
+    wave,
+    replaying: false,
+    chain: true,
+    entry,
+    visits: { ...state.visits, [key]: entry },
+    retryCount: 0,
+    error: null,
+  });
+}
+
+export function returnToMap(state: RunState): RunState {
+  if (state.status === 'map') return state;
+  if (state.status === 'defeat' && !state.replaying) {
+    return { ...state, error: '当前小结还没通过，不能回到地图。' };
+  }
+  if (!['brief', 'between', 'rest', 'defeat'].includes(state.status)) return state;
+  const panel = playerPanel(state);
+  return {
+    ...state,
+    status: 'map',
+    hp: panel.hp,
+    chain: false,
+    battle: null,
+    pendingLoot: null,
+    encounter: null,
+    dropPlan: null,
+    error: null,
+    defeatReason: null,
   };
 }
 
 export function continueFromRest(state: RunState): RunState {
   if (state.status !== 'rest') return state;
-  let stage = state.stage;
-  let wave = state.wave;
-  if (wave < 3) wave += 1;
-  else {
-    stage += 1;
-    wave = 1;
-  }
-  return prepareWave({
-    ...state,
-    stage,
-    wave,
-    retryCount: 0,
-    error: null,
-  });
+  return returnToMap(state);
 }
 
 export function retryDefeat(state: RunState): RunState {
@@ -308,7 +404,7 @@ export function retryDefeat(state: RunState): RunState {
   const panel = playerPanel(state);
   return {
     ...state,
-    status: 'map',
+    status: 'brief',
     hp: panel.hp,
     battle: null,
     pendingLoot: null,
@@ -321,11 +417,11 @@ export function retryDefeat(state: RunState): RunState {
 }
 
 export type SavedRun = {
-  version: 1;
+  version: 2;
   seed: string;
   classId: ClassId;
   className: string;
-  startColor: ColorId;
+  startColor: ColorId | null;
   stage: number;
   wave: number;
   hp: number;
@@ -335,8 +431,6 @@ export type SavedRun = {
   startedAt: number;
   finishedAt: number | null;
   stats: RunStats;
-  restHealed: boolean;
-  restAppliedHp: number | null;
   pendingLoot: Item | null;
   dropPlan: DropPlan | null;
   encounter: Encounter | null;
@@ -344,11 +438,25 @@ export type SavedRun = {
   retryCount: number;
   itemSeq: number;
   defeatReason: BattleReason | null;
+  clearedStage: number;
+  clearedWave: number;
+  replaying: boolean;
+  chain: boolean;
+  entry: number;
+  visits: Record<string, number>;
 };
+
+function normalizeEquipped(value: Partial<Equipped> | null | undefined): Equipped {
+  return {
+    helmet: value?.helmet ?? null,
+    armor: value?.armor ?? null,
+    boots: value?.boots ?? null,
+  };
+}
 
 export function serializableState(state: RunState): SavedRun {
   return {
-    version: 1,
+    version: SAVE_VERSION,
     seed: state.seed,
     classId: state.classId,
     className: state.className,
@@ -362,8 +470,6 @@ export function serializableState(state: RunState): SavedRun {
     startedAt: state.startedAt,
     finishedAt: state.finishedAt ?? null,
     stats: state.stats,
-    restHealed: state.restHealed,
-    restAppliedHp: state.restAppliedHp,
     pendingLoot: state.pendingLoot,
     dropPlan: state.dropPlan,
     encounter: state.encounter,
@@ -371,25 +477,42 @@ export function serializableState(state: RunState): SavedRun {
     retryCount: state.retryCount,
     itemSeq: state.itemSeq,
     defeatReason: state.status === 'defeat' ? state.defeatReason ?? state.battle?.reason ?? null : null,
+    clearedStage: state.clearedStage,
+    clearedWave: state.clearedWave,
+    replaying: state.replaying,
+    chain: state.chain,
+    entry: state.entry,
+    visits: state.visits,
   };
 }
 
 function persistStatus(state: RunState): RunStatus {
-  if (state.status === 'battle') return 'map';
+  if (state.status === 'battle') return 'brief';
   return state.status;
 }
 
 export function hydrateState(data: SavedRun): RunState | null {
-  if (!data || data.version !== 1 || !data.seed || !data.classId) return null;
+  if (!data || data.version !== SAVE_VERSION || !data.seed || !data.classId) return null;
   const base: RunState = {
     ...data,
     finishedAt: data.finishedAt ?? undefined,
     battle: null,
     error: null,
     bag: sortBag(data.bag || []),
+    equipped: normalizeEquipped(data.equipped),
     defeatReason: data.defeatReason ?? null,
+    visits: data.visits || {},
+    clearedStage: data.clearedStage || 0,
+    clearedWave: data.clearedWave || 0,
+    replaying: Boolean(data.replaying),
+    chain: Boolean(data.chain),
+    entry: data.entry || 0,
+    startColor: data.startColor ?? null,
   };
-  if (base.status === 'map' || !base.encounter) return prepareWave(base);
+  if ((base.status === 'brief' || base.status === 'battle') && !base.encounter) {
+    return { ...base, status: 'map', battle: null };
+  }
+  if (base.status === 'battle') return { ...base, status: 'brief', battle: null };
   return base;
 }
 
@@ -404,8 +527,7 @@ function browserStorage(): StorageLike | null {
 
 export function saveRun(state: RunState, storage: StorageLike | null = browserStorage()): boolean {
   if (!storage) return false;
-  const payload = JSON.stringify(serializableState(state));
-  storage.setItem(SAVE_KEY, payload);
+  storage.setItem(SAVE_KEY, JSON.stringify(serializableState(state)));
   return true;
 }
 
@@ -414,8 +536,14 @@ export function loadRun(storage: StorageLike | null = browserStorage()): RunStat
   const raw = storage.getItem(SAVE_KEY);
   if (!raw) return null;
   try {
-    return hydrateState(JSON.parse(raw) as SavedRun);
+    const state = hydrateState(JSON.parse(raw) as SavedRun);
+    if (!state) {
+      storage.removeItem(SAVE_KEY);
+      return null;
+    }
+    return state;
   } catch {
+    storage.removeItem(SAVE_KEY);
     return null;
   }
 }
@@ -432,7 +560,7 @@ export function clearSave(storage: StorageLike | null = browserStorage()): void 
 
 export function maybeSave(state: RunState, storage: StorageLike | null = browserStorage()): RunState {
   if (!storage) return state;
-  if (['map', 'loot', 'rest', 'defeat', 'victory'].includes(state.status)) {
+  if (['map', 'brief', 'loot', 'between', 'rest', 'defeat', 'victory'].includes(state.status)) {
     saveRun(state, storage);
   }
   return state;

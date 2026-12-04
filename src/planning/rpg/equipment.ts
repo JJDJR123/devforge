@@ -96,9 +96,18 @@ export function makeItem(classId: ClassId, color: ColorId, slot: SlotId, tier: n
   return uid == null ? item : createItemInstance(item, uid);
 }
 
-export function buildPlayerStats(character: ClassDef, items: Item[]): PlayerPanel {
+export function emptyEquipped(): Equipped {
+  return { helmet: null, armor: null, boots: null };
+}
+
+export function wornItems(equipped: Equipped): Item[] {
+  return SLOTS.map((slot) => equipped[slot]).filter((item): item is Item => item != null);
+}
+
+export function buildPlayerStats(character: ClassDef, items: Array<Item | null | undefined>): PlayerPanel {
   const baseRaw = classBaseStats(character);
-  const gearRaw = items.reduce(
+  const worn = items.filter((item): item is Item => item != null);
+  const gearRaw = worn.reduce(
     (stats, item) => ({
       hp: stats.hp + item.hp,
       def: stats.def + item.def,
@@ -110,7 +119,9 @@ export function buildPlayerStats(character: ClassDef, items: Item[]): PlayerPane
   const c = character.corrections;
   const correct = (value: number, multiplier: number) => Math.max(1, Math.round(value * multiplier));
   const base = { hp: correct(baseRaw.hp, c.hp), def: correct(baseRaw.def, c.def), atk: correct(baseRaw.atk, c.atk) };
-  const gear = { hp: correct(gearRaw.hp, c.hp), def: correct(gearRaw.def, c.def), atk: correct(gearRaw.atk, c.atk) };
+  const gear = worn.length === 0
+    ? { hp: 0, def: 0, atk: 0 }
+    : { hp: correct(gearRaw.hp, c.hp), def: correct(gearRaw.def, c.def), atk: correct(gearRaw.atk, c.atk) };
   return {
     hp: base.hp + gear.hp,
     def: base.def + gear.def,
@@ -128,9 +139,7 @@ export function buildPlayerStats(character: ClassDef, items: Item[]): PlayerPane
 }
 
 export function panelFromLoadout(classId: ClassId, equipped: Equipped): PlayerPanel {
-  const items = SLOTS.map((slot) => equipped[slot]);
-  if (items.some((item) => !item)) throw new Error('必须始终穿着三个部位的装备');
-  return buildPlayerStats(getClass(classId), items);
+  return buildPlayerStats(getClass(classId), wornItems(equipped));
 }
 
 export function startingSet(classId: ClassId, color: ColorId, uidPrefix = 'start'): Equipped {

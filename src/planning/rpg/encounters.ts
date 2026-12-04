@@ -142,15 +142,15 @@ export function generateEncounter(runSeed: string, stage: number, wave: number):
   };
 }
 
-export function rollDropPlan(runSeed: string, stage: number, wave: number, classId: ClassId): DropPlan {
+export function rollDropPlan(runSeed: string, stage: number, wave: number, classId: ClassId, entry = 0): DropPlan {
   const coeffs = getStage(stage);
   const chance = wave === 3 ? DROP_CHANCE_BOSS_WAVE : DROP_CHANCE_EARLY;
-  const chanceRng = createRng(runSeed, 'drop-chance', stage, wave);
+  const chanceRng = createRng(runSeed, 'drop-chance', stage, wave, entry);
   const willDrop = chanceRng() < chance;
   if (!willDrop) {
     return { willDrop: false, item: null, tier: coeffs.dropTier, chance };
   }
-  const itemRng = createRng(runSeed, 'drop-item', stage, wave);
+  const itemRng = createRng(runSeed, 'drop-item', stage, wave, entry);
   const color = pick(itemRng, COLORS);
   const slot = pick(itemRng, SLOTS);
   const template = calculateItemStats(getClass(classId), color, slot, coeffs.dropTier);

@@ -1,4 +1,4 @@
-/** 回合制小游戏 · 类型与常量。数值以锁定表为准，本轮不为规划书 13.2 改系数。 */
+/** 回合制小游戏 · 类型与常量。数值以锁定 v2 为准，不额外改规划书 13.2。 */
 
 export const SAVE_KEY = 'planning.rpgGame.v1';
 export const BAG_CAPACITY = 10;
@@ -9,7 +9,7 @@ export type ClassId = 'warrior' | 'mage' | 'tank';
 export type ColorId = 'red' | 'blue' | 'green';
 export type SlotId = 'helmet' | 'armor' | 'boots';
 export type ArchetypeId = 'assassin' | 'goblin-mage' | 'troll';
-export type RunStatus = 'map' | 'battle' | 'loot' | 'rest' | 'defeat' | 'victory';
+export type RunStatus = 'map' | 'brief' | 'battle' | 'loot' | 'between' | 'rest' | 'defeat' | 'victory';
 
 export const CLASS_CODES: Record<ClassId, string> = { warrior: '01', mage: '02', tank: '03' };
 export const COLOR_CODES: Record<ColorId, string> = { red: '01', blue: '02', green: '03' };
@@ -117,7 +117,7 @@ export const RULES = {
   monsterAtkBase: 24,
 };
 
-/** 关卡系数以锁定表为准；不用规划书 9.1 的单一 monsterCoeff。第 7 关攻击保持 0.75。 */
+/** 关卡系数以锁定 v2 为准。第 7 关攻击是 0.85，不再沿用 v1 的 0.75。 */
 export type StageDef = {
   stage: number;
   hpCoeff: number;
@@ -127,13 +127,13 @@ export type StageDef = {
 };
 
 export const STAGES: StageDef[] = [
-  { stage: 1, hpCoeff: 6, atkCoeff: 0.15, defCoeff: 1, dropTier: 1 },
-  { stage: 2, hpCoeff: 8.5, atkCoeff: 0.2, defCoeff: 1.25, dropTier: 2 },
-  { stage: 3, hpCoeff: 11, atkCoeff: 0.35, defCoeff: 1.5, dropTier: 3 },
-  { stage: 4, hpCoeff: 13, atkCoeff: 0.5, defCoeff: 2, dropTier: 4 },
-  { stage: 5, hpCoeff: 14.5, atkCoeff: 0.65, defCoeff: 2.5, dropTier: 5 },
-  { stage: 6, hpCoeff: 16, atkCoeff: 0.85, defCoeff: 3, dropTier: 6 },
-  { stage: 7, hpCoeff: 16, atkCoeff: 0.75, defCoeff: 3, dropTier: 6 },
+  { stage: 1, hpCoeff: 0.6, atkCoeff: 0.08, defCoeff: 1, dropTier: 1 },
+  { stage: 2, hpCoeff: 3, atkCoeff: 0.2, defCoeff: 1.25, dropTier: 2 },
+  { stage: 3, hpCoeff: 5.5, atkCoeff: 0.46, defCoeff: 1.5, dropTier: 3 },
+  { stage: 4, hpCoeff: 7.5, atkCoeff: 0.62, defCoeff: 2, dropTier: 4 },
+  { stage: 5, hpCoeff: 11, atkCoeff: 0.7, defCoeff: 2.5, dropTier: 5 },
+  { stage: 6, hpCoeff: 13, atkCoeff: 0.85, defCoeff: 3, dropTier: 6 },
+  { stage: 7, hpCoeff: 16, atkCoeff: 0.85, defCoeff: 3, dropTier: 6 },
 ];
 
 export type Item = {
@@ -150,7 +150,7 @@ export type Item = {
   uid?: string;
 };
 
-export type Equipped = Record<SlotId, Item>;
+export type Equipped = Record<SlotId, Item | null>;
 
 export type StorageLike = {
   getItem(key: string): string | null;

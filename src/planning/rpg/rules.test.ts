@@ -16,8 +16,8 @@ import {
   type Item,
   type StorageLike,
 } from './types.ts';
-import { allocateInteger, baseDamage, critHitDamage, critRate, restHeal } from './rules.ts';
-import { allCatalogItems, buildPlayerStats, sameColorSet, sortBag } from './equipment.ts';
+import { allocateInteger, baseDamage, critHitDamage, critRate } from './rules.ts';
+import { allCatalogItems, buildPlayerStats, emptyEquipped, makeItem, sameColorSet, sortBag } from './equipment.ts';
 import {
   WAVE2_TEMPLATES,
   generateEncounter,
@@ -30,18 +30,24 @@ import {
   attack,
   canEquipLoot,
   canStoreLoot,
+  continueChain,
   continueFromRest,
   createRun,
   discardBagItem,
   discardPendingLoot,
   enterBattle,
+  enterNode,
   equipFromBag,
   equipPendingLoot,
+  frontier,
   hasSave,
   loadRun,
+  playerPanel,
   retryDefeat,
+  returnToMap,
   saveRun,
   storePendingLoot,
+  SAVE_VERSION,
   type RunState,
 } from './game.ts';
 
@@ -117,6 +123,17 @@ function runRpgRuleTests(): number {
   check('法师伤害修正为 1', magePlayer.damageMult === 1);
   check('坦克伤害修正为 1.1', sameColorSet(getClass('tank'), 'red', 1).player.damageMult === 1.1);
 
+const nakedWarrior = buildPlayerStats(getClass('warrior'), []);
+const nakedMage = buildPlayerStats(getClass('mage'), []);
+const nakedTank = buildPlayerStats(getClass('tank'), []);
+check('裸装战士只用职业基础', nakedWarrior.hp === 40 && nakedWarrior.def === 30 && nakedWarrior.atk === 30 && nakedWarrior.crit === 0 && nakedWarrior.gear.hp === 0);
+check('裸装法师不吃空装备 +1', nakedMage.hp === 29 && nakedMage.def === 19 && nakedMage.atk === 60 && nakedMage.crit === 0 && nakedMage.gear.hp === 0);
+check('裸装坦克不吃空装备 +1', nakedTank.hp === 90 && nakedTank.def === 33 && nakedTank.atk === 10 && nakedTank.crit === 0);
+check('开局不带装备且暴击为 0', (() => {
+  const run = createRun({ classId: 'warrior', seed: 'naked', startedAt: 1 });
+  return SLOTS.every((slot) => run.equipped[slot] == null) && run.hp === 40 && playerPanel(run).crit === 0;
+})());
+
   log('');
   log('## 伤害与暴击');
   check('坦克伤害含 1.1', baseDamage(100, 100, 1.1) === Math.max(1, Math.round((100 * 1.1 * 100) / (100 + 100))));
@@ -132,10 +149,23 @@ function runRpgRuleTests(): number {
 
   log('');
   log('## 关卡系数与怪物');
+  const lockedCoeffs: Array<[number, number, number, number]> = [
+    [1, 0.6, 0.08, 1],
+    [2, 3, 0.2, 1.25],
+    [3, 5.5, 0.46, 1.5],
+    [4, 7.5, 0.62, 2],
+    [5, 11, 0.7, 2.5],
+    [6, 13, 0.85, 3],
+    [7, 16, 0.85, 3],
+  ];
+  check('关卡系数与锁定 v2 一致', lockedCoeffs.every(([stage, hp, atk, def]) => {
+    const row = getStage(stage);
+    return row.hpCoeff === hp && row.atkCoeff === atk && row.defCoeff === def;
+  }));
   const s7 = getStage(7);
-  check('第 7 关系数 16/0.75/3', s7.hpCoeff === 16 && s7.atkCoeff === 0.75 && s7.defCoeff === 3);
+  check('第 7 关系数 16/0.85/3', s7.hpCoeff === 16 && s7.atkCoeff === 0.85 && s7.defCoeff === 3);
   check('第 7 关掉落仍为 v6', s7.dropTier === 6);
-  check('第 6 关攻击为 0.85（与第 7 关区分）', getStage(6).atkCoeff === 0.85);
+  check('第 6 关生命 13、攻击 0.85', getStage(6).hpCoeff === 13 && getStage(6).atkCoeff === 0.85);
 
   const assassin = getArchetype('assassin');
   const eliteAssassin = monsterStats(assassin, s7, true, false);
@@ -144,13 +174,41 @@ function runRpgRuleTests(): number {
   check('精英生命 ×1.2', eliteAssassin.hp === Math.round(120 * 0.8 * 16 * 1.2), `${eliteAssassin.hp}`);
   check('最终战生命 ×1.2×1.1', finalAssassin.hp === Math.round(120 * 0.8 * 16 * 1.2 * 1.1), `${finalAssassin.hp}`);
   check('最终战防御 ×1.2×1.1', finalAssassin.def === Math.round(20 * 0.7 * 3 * 1.2 * 1.1));
-  check('最终战攻击使用 0.75 再 ×1.2×1.1', finalAssassin.atk === Math.round(24 * 1.3 * 0.75 * 1.2 * 1.1));
+  check('最终战攻击使用 0.85 再 ×1.2×1.1', finalAssassin.atk === Math.round(24 * 1.3 * 0.85 * 1.2 * 1.1), `${finalAssassin.atk}`);
   check('精英速度不乘', eliteAssassin.spd === assassin.spd && eliteAssassin.spd === normalAssassin.spd);
   check('最终战速度不乘', finalAssassin.spd === assassin.spd);
 
   const trollFinal = monsterStats(getArchetype('troll'), s7, true, true);
   check('巨魔最终战速度仍为 14', trollFinal.spd === 14);
-  check('规划书 13.2 未自行加攻（第 7 关 atkCoeff 保持 0.75）', STAGES[6].atkCoeff === 0.75 && RULES.finalBossStatMult === 1.1);
+  check('锁定 v2 之外不再自行加攻', STAGES[6].atkCoeff === 0.85 && RULES.finalBossStatMult === 1.1 && getStage(6).atkCoeff === 0.85);
+
+  const snapshots: Record<number, Record<string, string>> = {
+    1: { 'assassin': '58/2/14', 'assassin-elite': '69/3/17', 'goblin-mage': '50/3/12', 'goblin-mage-elite': '60/3/14', 'troll': '108/2/24', 'troll-elite': '130/2/29' },
+    2: { 'assassin': '288/6/18', 'assassin-elite': '346/7/21', 'goblin-mage': '252/7/15', 'goblin-mage-elite': '302/9/18', 'troll': '540/4/30', 'troll-elite': '648/5/36' },
+    3: { 'assassin': '528/14/21', 'assassin-elite': '634/17/25', 'goblin-mage': '462/17/18', 'goblin-mage-elite': '554/20/22', 'troll': '990/10/36', 'troll-elite': '1188/12/43' },
+    4: { 'assassin': '720/19/28', 'assassin-elite': '864/23/34', 'goblin-mage': '630/22/24', 'goblin-mage-elite': '756/27/29', 'troll': '1350/13/48', 'troll-elite': '1620/16/58' },
+    5: { 'assassin': '1056/22/35', 'assassin-elite': '1267/26/42', 'goblin-mage': '924/25/30', 'goblin-mage-elite': '1109/30/36', 'troll': '1980/15/60', 'troll-elite': '2376/18/72' },
+    6: { 'assassin': '1248/27/42', 'assassin-elite': '1498/32/50', 'goblin-mage': '1092/31/36', 'goblin-mage-elite': '1310/37/43', 'troll': '2340/18/72', 'troll-elite': '2808/22/86' },
+    7: { 'assassin': '1536/27/42', 'assassin-elite': '1843/32/50', 'assassin-final': '2028/35/55', 'goblin-mage': '1344/31/36', 'goblin-mage-elite': '1613/37/43', 'goblin-mage-final': '1774/40/48', 'troll': '2880/18/72', 'troll-elite': '3456/22/86', 'troll-final': '3802/24/95' },
+  };
+  let snapshotBad = 0;
+  for (const [stageText, row] of Object.entries(snapshots)) {
+    const stage = Number(stageText);
+    const coeffs = getStage(stage);
+    for (const id of ['assassin', 'goblin-mage', 'troll'] as const) {
+      const normal = monsterStats(getArchetype(id), coeffs, false, false);
+      const elite = monsterStats(getArchetype(id), coeffs, true, false);
+      const normalKey = `${normal.hp}/${normal.atk}/${normal.def}`;
+      const eliteKey = `${elite.hp}/${elite.atk}/${elite.def}`;
+      if (normalKey !== row[id] || eliteKey !== row[`${id}-elite`]) snapshotBad += 1;
+      if (normal.spd !== getArchetype(id).spd || elite.spd !== getArchetype(id).spd) snapshotBad += 1;
+      if (stage === 7) {
+        const finalMon = monsterStats(getArchetype(id), coeffs, true, true);
+        if (`${finalMon.hp}/${finalMon.atk}/${finalMon.def}` !== row[`${id}-final`] || finalMon.spd !== getArchetype(id).spd) snapshotBad += 1;
+      }
+    }
+  }
+  check('锁定表怪物快照（生命/攻击/防御）', snapshotBad === 0, snapshotBad ? `偏差 ${snapshotBad}` : '1–7 关对齐');
 
   log('');
   log('## 编制');
@@ -245,13 +303,18 @@ function runRpgRuleTests(): number {
   check('第 3 小结必然掉落且职业/品级正确', wrongClass === 0 && dropClasses.size === 3, `职业 ${[...dropClasses].join(',')}`);
 
   const storage = memoryStorage();
-  let run = createRun({ classId: 'warrior', color: 'red', seed: 'bag-test-seed', startedAt: 1_000 });
+  let run = createRun({ classId: 'warrior', seed: 'bag-test-seed', startedAt: 1_000 });
   const fillerClass = getClass('warrior');
   const forcedLoot = rollDropPlan('bag-test-seed', 1, 3, 'warrior').item;
+  if (!forcedLoot) throw new Error('第 3 小结应掉落');
+  const worn = { ...makeItem('warrior', 'red', forcedLoot.slot, 1, 'worn-piece') };
   run = {
     ...run,
     status: 'loot',
+    wave: 3,
+    replaying: false,
     pendingLoot: forcedLoot,
+    equipped: { ...emptyEquipped(), [forcedLoot.slot]: worn },
     bag: Array.from({ length: BAG_CAPACITY }, (_, i) => {
       const color = COLORS[i % 3];
       const slot = SLOTS[i % 3];
@@ -260,7 +323,14 @@ function runRpgRuleTests(): number {
     }),
   };
   check('背包满时不能存包', canStoreLoot(run) === false);
-  check('背包满时不能装备掉落', canEquipLoot(run) === false);
+  check('背包满时不能替换身上的装备', canEquipLoot(run) === false);
+  const openSlot = { ...run, equipped: emptyEquipped() };
+  check('空部位在背包满时仍可直接装备', canEquipLoot(openSlot) === true);
+  const equippedOpen = equipPendingLoot(openSlot);
+  check(
+    '空部位装备不销毁背包',
+    equippedOpen.equipped[forcedLoot.slot]?.uid === forcedLoot.uid && equippedOpen.bag.length === 10,
+  );
   const blockedStore = storePendingLoot(run);
   const blockedEquip = equipPendingLoot(run);
   check(
@@ -270,7 +340,7 @@ function runRpgRuleTests(): number {
   check(
     '装备掉落在满包时被拒绝，旧装备仍在身上',
     blockedEquip.status === 'loot'
-      && blockedEquip.equipped.helmet.uid === run.equipped.helmet.uid
+      && blockedEquip.equipped[forcedLoot.slot]?.uid === worn.uid
       && blockedEquip.bag.length === 10,
   );
 
@@ -280,17 +350,21 @@ function runRpgRuleTests(): number {
     afterDiscard.bag.length === 9 && canStoreLoot(afterDiscard) && canEquipLoot(afterDiscard),
   );
   const stored = storePendingLoot(afterDiscard);
-  check('腾位后存包成功', stored.bag.length === 10 && stored.status === 'rest' && !stored.pendingLoot);
+  check('腾位后存包成功', stored.bag.length === 10 && stored.status === 'rest' && !stored.pendingLoot && stored.hp === playerPanel(stored).hp);
 
-  const restSwap = createRun({ classId: 'mage', color: 'blue', seed: 'swap-seed', startedAt: 1 });
+  const restSwap = createRun({ classId: 'mage', seed: 'swap-seed', startedAt: 1 });
+  const wornHelm = { ...sameColorSet(getClass('mage'), 'blue', 1).items[0], uid: 'worn-helm' };
   const extra: Item = { ...sameColorSet(getClass('mage'), 'red', 2).items[0], uid: 'bag-helm' };
-  const restState: RunState = { ...restSwap, status: 'rest', bag: [extra], restHealed: true };
+  const restState: RunState = {
+    ...restSwap,
+    status: 'rest',
+    equipped: { ...emptyEquipped(), helmet: wornHelm },
+    bag: [extra],
+  };
   const swapped = equipFromBag(restState, 'bag-helm');
-  check(
-    '休息换装是替换而非留下空槽',
-    SLOTS.every((slot) => Boolean(swapped.equipped[slot])) && swapped.bag.length === 1,
-  );
-  check('被替换的装备回到背包', swapped.bag[0].uid === restSwap.equipped.helmet.uid);
+  check('层末换装是替换而非留下空槽', swapped.equipped.helmet?.uid === 'bag-helm' && swapped.bag.length === 1);
+  check('被替换的装备回到背包', swapped.bag[0].uid === 'worn-helm');
+  check('地图上不能从背包换装', Boolean(equipFromBag({ ...restState, status: 'map' }, 'bag-helm').error));
 
   const sorted = sortBag([
     { ...extra, uid: 'a', tier: 1, slot: 'boots', color: 'blue' },
@@ -303,43 +377,96 @@ function runRpgRuleTests(): number {
       || (sorted[0].tier === 3 && sorted[0].slot === 'helmet' && sorted[0].color === 'red' && sorted[1].color === 'blue' && sorted[2].tier === 1),
   );
 
-  let fight = createRun({ classId: 'tank', color: 'green', seed: 'retry-drop-seed', startedAt: 2 });
-  const planned = rollDropPlan(fight.seed, 1, 1, 'tank');
-  fight = { ...fight, hp: 12, waveStartHp: 12, dropPlan: planned };
+  let fight = enterNode(createRun({ classId: 'tank', seed: 'retry-drop-seed', startedAt: 2 }), 1, 1);
+  const planned = fight.dropPlan;
+  fight = { ...fight, hp: 12, waveStartHp: 12 };
   fight = enterBattle(fight);
   fight = {
     ...fight,
     status: 'defeat',
     hp: 0,
+    replaying: false,
     battle: fight.battle
       ? { ...fight.battle, status: 'defeat', player: { ...fight.battle.player, hp: 0 } }
       : fight.battle,
   };
   const retried = retryDefeat(fight);
-  const panelHp = buildPlayerStats(getClass('tank'), Object.values(retried.equipped)).hp;
-  check('失败重试后满血', retried.hp === panelHp && retried.status === 'map');
-  check('失败重试保留装备和背包', retried.equipped.helmet.uid === fight.equipped.helmet.uid);
+  const panelHp = playerPanel(retried).hp;
+  check('失败重试后满血', retried.hp === panelHp && retried.status === 'brief');
+  check('失败重试保留装备和背包', retried.equipped.helmet?.uid === fight.equipped.helmet?.uid);
   check(
     '失败重试不重新掷掉落',
     Boolean(retried.dropPlan)
-      && retried.dropPlan!.willDrop === planned.willDrop
-      && ((planned.item == null && retried.dropPlan!.item == null) || retried.dropPlan!.item?.uid === planned.item?.uid),
+      && retried.dropPlan!.willDrop === planned?.willDrop
+      && retried.dropPlan!.item?.uid === planned?.item?.uid
+      && retried.entry === fight.entry,
   );
+  check('未通过的小结失败后不能回地图', returnToMap(fight).status === 'defeat');
 
   saveRun(retried, storage);
   check('存档写入 planning.rpgGame.v1', storage.keys.length === 1 && storage.keys[0] === SAVE_KEY && hasSave(storage));
   const loaded = loadRun(storage);
   check('读档后可续关', Boolean(loaded) && loaded!.seed === retried.seed && loaded!.stage === 1 && loaded!.classId === 'tank');
+  check('存档版本为 v2', JSON.parse(storage.getItem(SAVE_KEY) || '{}').version === SAVE_VERSION);
   check('不会写入旧工作台 key', storage.getItem('planning.rpgModels.v1') == null);
 
-  let dropRun = createRun({ classId: 'mage', color: 'blue', seed: 'loot-class-seed', startedAt: 3 });
+  const legacy = memoryStorage();
+  legacy.setItem(SAVE_KEY, JSON.stringify({ version: 1, seed: 'old-v1', classId: 'warrior', stage: 3, wave: 2 }));
+  legacy.setItem('planning.rpgModels.v1', 'keep-workbench');
+  check('旧 v1 存档不能按旧状态继续', loadRun(legacy) == null && !hasSave(legacy));
+  check('丢弃旧存档时不动工作台 key', legacy.getItem('planning.rpgModels.v1') === 'keep-workbench');
+
+  let dropRun = createRun({ classId: 'mage', seed: 'loot-class-seed', startedAt: 3 });
   dropRun = {
     ...dropRun,
     status: 'loot',
+    wave: 1,
+    replaying: false,
     pendingLoot: rollDropPlan('force-mage-drop', 4, 3, 'mage').item,
   };
   check('开局掉落职业不会给错职业', dropRun.pendingLoot?.classId === 'mage' && dropRun.pendingLoot?.tier === 4);
-  check('休息回血为最大生命的 30% 并封顶', restHeal(100, 200) === 160 && restHeal(190, 200) === 200);
+
+  const sampleLoot = makeItem('warrior', 'blue', 'armor', 1, 'sample-loot');
+  const wounded = discardPendingLoot({
+    ...enterNode(createRun({ classId: 'warrior', seed: 'pace', startedAt: 8 }), 1, 1),
+    status: 'loot',
+    hp: 17,
+    replaying: false,
+    clearedStage: 1,
+    clearedWave: 1,
+    pendingLoot: sampleLoot,
+  });
+  check('第 1 小结胜利后不回血', wounded.status === 'between' && wounded.hp === 17);
+  const chained = continueChain(wounded);
+  check('连续进入下一小结仍不回血', chained.status === 'brief' && chained.wave === 2 && chained.hp === 17 && chained.chain === true);
+  const mapped = returnToMap(wounded);
+  check('回到地图后满血', mapped.status === 'map' && mapped.hp === playerPanel(mapped).hp);
+  const replay = enterNode(mapped, 1, 1);
+  check('已通小结可从地图重打且满血', replay.replaying === true && replay.hp === playerPanel(replay).hp && replay.entry === 2);
+  const farmed = discardPendingLoot({
+    ...replay,
+    status: 'loot',
+    hp: 8,
+    pendingLoot: sampleLoot,
+  });
+  check('重打胜利后回到地图', farmed.status === 'map' && farmed.hp === playerPanel(farmed).hp);
+  const stageEnd = discardPendingLoot({
+    ...wounded,
+    stage: 2,
+    wave: 3,
+    replaying: false,
+    hp: 11,
+    pendingLoot: sampleLoot,
+    status: 'loot',
+  });
+  check('第 3 小结结束回满并进入层末换装', stageEnd.status === 'rest' && stageEnd.hp === playerPanel(stageEnd).hp);
+  let dropDiffered = false;
+  for (let entry = 1; entry <= 16; entry += 1) {
+    const left = rollDropPlan('farm-mix', 2, 1, 'warrior', entry);
+    const right = rollDropPlan('farm-mix', 2, 1, 'warrior', entry + 5);
+    if (left.willDrop !== right.willDrop || left.item?.id !== right.item?.id) dropDiffered = true;
+  }
+  check('再次进入同一小结会重新掷掉落', dropDiffered);
 
   log('');
   log('## 战斗次序');
@@ -353,24 +480,26 @@ function runRpgRuleTests(): number {
 
   log('');
   log('## 流程烟测');
-  let smoke = createRun({ classId: 'warrior', color: 'red', seed: 'smoke-run', startedAt: 4 });
+  let smoke = createRun({ classId: 'warrior', seed: 'smoke-run', startedAt: 4 });
+  const cheat = { ...makeItem('warrior', 'red', 'helmet', 6, 'cheat'), hp: 99999, def: 99999, atk: 99999, crit: 0 };
+  smoke = { ...smoke, equipped: { ...smoke.equipped, helmet: cheat } };
   let steps = 0;
   let smokeOk = true;
   let reason = '';
   while (smoke.status !== 'victory' && steps < 5000) {
     steps += 1;
-    if (smoke.status === 'map') {
-      smoke = enterBattle(smoke);
-      if (smoke.battle) {
-        smoke = {
-          ...smoke,
-          battle: {
-            ...smoke.battle,
-            player: { ...smoke.battle.player, atk: 99999, def: 99999, hp: 99999, maxHp: 99999, crit: 0, damageMult: 1 },
-          },
-          hp: Math.max(smoke.hp, 1),
-        };
+    if (smoke.status === 'map' || smoke.status === 'rest') {
+      const node = frontier(smoke);
+      if (!node) {
+        smokeOk = false;
+        reason = '没有下一小结';
+        break;
       }
+      smoke = enterNode(smoke.status === 'rest' ? continueFromRest(smoke) : smoke, node.stage, node.wave);
+      continue;
+    }
+    if (smoke.status === 'brief') {
+      smoke = enterBattle(smoke);
       continue;
     }
     if (smoke.status === 'battle') {
@@ -389,18 +518,18 @@ function runRpgRuleTests(): number {
       else smoke = discardPendingLoot(smoke);
       continue;
     }
-    if (smoke.status === 'rest') {
-      smoke = continueFromRest(smoke);
+    if (smoke.status === 'between') {
+      smoke = continueChain(smoke);
       continue;
     }
     if (smoke.status === 'defeat') {
       smokeOk = false;
-      reason = '被超高攻防的测试角色打败了';
+      reason = '测试角色战斗失败';
       break;
     }
   }
   check('测试角色可按 7 关 ×3 小结完整走到通关', smokeOk && smoke.status === 'victory', smokeOk ? `状态机步数 ${steps}` : reason);
-  check('通关时位于第 7 关第 3 小结', smoke.stage === 7 && smoke.wave === 3);
+  check('通关时位于第 7 关第 3 小结', smoke.stage === 7 && smoke.wave === 3 && smoke.clearedStage === 7 && smoke.clearedWave === 3);
 
   log('');
   log(`合计：通过 ${passed}，失败 ${failed}`);
