@@ -207,6 +207,7 @@ export function Shell() {
             <Route path="/planning" element={<PlanningWorkspace guest={false} />} />
             <Route path="/planning/numeric" element={<NumericWorkbench guest={false} />} />
             <Route path="/planning/models" element={<NumericModels />} />
+            <Route path="/planning/models/:modelId" element={<NumericModels />} />
             <Route path="/module/:moduleId" element={<ModuleView />} />
             <Route path="/page/:pageId" element={<PageView />} />
             <Route path="/kb" element={<KnowledgeView />} />

@@ -14,7 +14,7 @@ type FeaturedModel = { pageId: string; href?: never; title: string; description:
 
 const FEATURED_MODELS: FeaturedModel[] = [
   {
-    href: '/planning/models',
+    href: '/planning/models/rpg-text',
     title: 'RPG 模型',
     description: '策划 · 数值策划',
     icon: '🧮',

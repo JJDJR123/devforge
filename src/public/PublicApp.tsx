@@ -319,6 +319,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
             <Route path="/planning" element={<PlanningWorkspace guest={!member} />} />
             <Route path="/planning/numeric" element={<NumericWorkbench guest={!member} />} />
             <Route path="/planning/models" element={<NumericModels />} />
+            <Route path="/planning/models/:modelId" element={<NumericModels />} />
             <Route path="/module/:moduleId" element={<PublicModule data={data} />} />
             <Route path="/page/:pageId" element={<PublicPage data={data} />} />
             {member ? <Route path="/kb" element={<MemberKbView />} /> : null}

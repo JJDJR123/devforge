@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Calculator,
   FileText,
   ChevronRight,
   FlaskConical,
+  Link2,
   Pause,
   Play,
   Plus,
@@ -25,6 +26,7 @@ import {
   budgetForTier,
   classBaseStats,
   createBattle,
+  createRpgModelId,
   createSeedModel,
   generateMonster,
   forecastBattle,
@@ -45,7 +47,6 @@ import {
 } from '../planning/rpgModel';
 import '../styles/numeric-models.css';
 
-const LAST_KEY = 'planning.rpgModels.last';
 const ANCHOR_DOC = `/docs/${encodeURIComponent('数值理论-锚点.md')}`;
 const SLOTS: RpgSlot[] = ['helmet', 'armor', 'boots'];
 
@@ -59,22 +60,21 @@ function defaultIds(model: RpgModel, classId: RpgClassId): Record<RpgSlot, strin
 
 export function NumericModels() {
   const navigate = useNavigate();
+  const { modelId } = useParams();
+  const requestedId = modelId ? decodeURIComponent(modelId) : '';
   const [models, setModels] = useState<RpgModel[]>(() => loadModels());
-  const [selectedId, setSelectedId] = useState<string | null>(() => {
-    const last = localStorage.getItem(LAST_KEY);
-    return last || null;
-  });
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
-  const selected = models.find((model) => model.id === selectedId) || null;
+  const selected = requestedId
+    ? models.find((model) => model.id === requestedId) || (requestedId === 'rpg-text' ? models[0] : null)
+    : null;
 
   useEffect(() => {
     saveModels(models);
   }, [models]);
 
   function openModel(id: string) {
-    setSelectedId(id);
-    localStorage.setItem(LAST_KEY, id);
+    navigate(`/planning/models/${encodeURIComponent(id)}`);
   }
 
   function updateModel(next: RpgModel) {
@@ -82,7 +82,7 @@ export function NumericModels() {
   }
 
   function createModel() {
-    const model = createSeedModel(newName.trim() || `RPG 模型 ${models.length + 1}`);
+    const model = createSeedModel(newName.trim() || `RPG 模型 ${models.length + 1}`, createRpgModelId());
     setModels((current) => [...current, model]);
     setNewName('');
     setCreating(false);
@@ -90,7 +90,20 @@ export function NumericModels() {
   }
 
   if (selected) {
-    return <RpgModelDetail model={selected} onBack={() => setSelectedId(null)} onChange={updateModel} />;
+    return <RpgModelDetail model={selected} onBack={() => navigate('/planning/models')} onChange={updateModel} />;
+  }
+
+  if (requestedId) {
+    return (
+      <section className="rpg-models">
+        <div className="page-missing">
+          <div className="page-missing-icon"><FlaskConical size={26} /></div>
+          <h1>这个模型不存在</h1>
+          <p>链接里的模型可能还没有在当前浏览器创建，或者已经被删除。</p>
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/planning/models')}>返回模型列表</button>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -148,6 +161,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
   const [ids, setIds] = useState<Record<RpgSlot, string>>(() => defaultIds(model, model.classes[0]?.id || 'warrior'));
   const [monsterId, setMonsterId] = useState(model.archetypes[0]?.id || 'assassin');
   const [monsterLevel, setMonsterLevel] = useState(1);
+  const [copied, setCopied] = useState(false);
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [buildInfo, setBuildInfo] = useState<{ base: RpgStat; gear: RpgStat; total: RpgStat; corrections: ClassCorrection; items: ItemStats[]; missing: string[]; forecast: ReturnType<typeof forecastBattle>; monster: ReturnType<typeof generateMonster> } | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -256,6 +270,17 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
     setBattle(createBattle(character.name, nextBuild.total, monster, model.config.defenseCoefficient, model.config.maxRounds, nextBuild.corrections.damage));
   }
 
+  async function copyModelLink() {
+    const url = `${window.location.origin}/planning/models/${encodeURIComponent(model.id)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      window.prompt('复制模型链接', url);
+    }
+  }
+
   function nextTurn() {
     if (!battle) { resetBattle(); return; }
     if (battle.winner) return;
@@ -287,7 +312,7 @@ function RpgModelDetail({ model, onBack, onChange }: { model: RpgModel; onBack: 
           <span className="eyebrow">RPG MODEL / 数值试炼</span>
           <h1>{model.name}</h1>
         </div>
-        <div className="rpg-detail-actions"><a className="btn btn-ghost" href={ANCHOR_DOC} target="_blank" rel="noreferrer"><FileText size={13} /> 锚定理论</a><button type="button" className="btn btn-ghost" onClick={() => navigate('/planning/numeric')}><Table2 size={13} /> Excel 实验台</button></div>
+        <div className="rpg-detail-actions"><button type="button" className="btn btn-ghost" onClick={() => { void copyModelLink(); }}><Link2 size={13} /> {copied ? '已复制' : '复制链接'}</button><a className="btn btn-ghost" href={ANCHOR_DOC} target="_blank" rel="noreferrer"><FileText size={13} /> 锚定理论</a><button type="button" className="btn btn-ghost" onClick={() => navigate('/planning/numeric')}><Table2 size={13} /> Excel 实验台</button></div>
       </header>
 
       <div className="rpg-workbench">

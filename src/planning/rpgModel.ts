@@ -200,11 +200,15 @@ function buildEquipment(classes: RpgClass[], maxTier: number): RpgEquipment[] {
   return items;
 }
 
-export function createSeedModel(name = 'RPG 文本试炼'): RpgModel {
+export function createRpgModelId(): string {
+  return uid('rpg');
+}
+
+export function createSeedModel(name = 'RPG 文本试炼', id = 'rpg-text'): RpgModel {
   const classes = DEFAULT_CLASSES.map((item) => ({ ...item, weights: { ...item.weights } }));
   const archetypes = DEFAULT_ARCHETYPES.map((item) => ({ ...item }));
   return {
-    id: uid('rpg'),
+    id,
     name,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -459,7 +463,7 @@ export function loadModels(): RpgModel[] {
     if (!raw) return [createSeedModel()];
     const parsed = JSON.parse(raw) as RpgModel[];
     if (!Array.isArray(parsed) || !parsed.length) return [createSeedModel()];
-    return parsed.map((model) => rebuildEquipment({
+    const models = parsed.map((model) => rebuildEquipment({
       ...createSeedModel(model.name || 'RPG 文本试炼'),
       ...model,
       config: { ...DEFAULT_CONFIG, ...model.config, baseSetBudget: Number(model.config?.baseSetBudget ?? 300), tierBudgetMultipliers: model.config?.tierBudgetMultipliers || { 1: 1, 2: 1.5, 3: 2 }, tierBudgets: { 1: Math.round(Number(model.config?.baseSetBudget ?? 300) * Number(model.config?.tierBudgetMultipliers?.[1] ?? 1)), 2: Math.round(Number(model.config?.baseSetBudget ?? 300) * Number(model.config?.tierBudgetMultipliers?.[2] ?? 1.5)), 3: Math.round(Number(model.config?.baseSetBudget ?? 300) * Number(model.config?.tierBudgetMultipliers?.[3] ?? 2)) }, monsterScales: (() => { const scales = model.config?.monsterScales; if (!scales) return { 1: 1, 2: 1.3, 3: 1.6 }; const values = Object.values(scales); return values.length === 3 && values.every((value) => Number(value) === 1) ? { 1: 1, 2: 1.3, 3: 1.6 } : scales; })() },
@@ -472,6 +476,13 @@ export function loadModels(): RpgModel[] {
       })),
       archetypes: model.archetypes?.length ? model.archetypes : DEFAULT_ARCHETYPES,
     }));
+    // Old local data used a random seed id. Keep one canonical address for the
+    // built-in RPG text model without duplicating the model.
+    if (!models.some((model) => model.id === 'rpg-text')) {
+      const seed = models.find((model) => model.name === 'RPG 文本试炼') || models[0];
+      if (seed) seed.id = 'rpg-text';
+    }
+    return models;
   } catch {
     return [createSeedModel()];
   }
