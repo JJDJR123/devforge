@@ -15,6 +15,7 @@ import type {
   MemberAsset,
   MemberKbDoc,
   PageDecoration,
+  RpgGameSave,
   ProjectItem,
   ChatMessage,
   Suggestion,
@@ -358,6 +359,16 @@ export const api = {
       method: 'PATCH',
       body: decoration,
     }),
+
+  getGameSave: () => request<{ save: RpgGameSave | null }>('/api/games/rpg/save'),
+
+  saveGame: (state: unknown, revision: number) =>
+    request<{ save: RpgGameSave }>('/api/games/rpg/save', {
+      method: 'PUT',
+      body: { state, revision },
+    }),
+
+  deleteGameSave: () => request<{ ok: true }>('/api/games/rpg/save', { method: 'DELETE' }),
 
   setPageLock: (id: string, locked: boolean) =>
     request<{ page: PageMeta }>(`/api/pages/${encodeURIComponent(id)}/lock`, {

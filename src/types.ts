@@ -300,6 +300,12 @@ export type Module = {
   updatedAt: string;
 };
 
+export type RpgGameSave = {
+  state: unknown;
+  revision: number;
+  updatedAt: string;
+};
+
 export type PageDecoration = {
   enabled: boolean;
   src: string;

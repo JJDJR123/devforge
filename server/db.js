@@ -520,6 +520,21 @@ function migrate() {
     db.exec('PRAGMA user_version = 26;');
   }
 
+  if (version < 27) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS game_saves (
+        user_id TEXT NOT NULL,
+        game_id TEXT NOT NULL,
+        state TEXT NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, game_id)
+      );
+    `);
+    db.exec('PRAGMA user_version = 27;');
+  }
+
   const stamp = now();
   db.prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
     .run('theme', JSON.stringify(DEFAULT_THEME), stamp);
@@ -591,6 +606,38 @@ export function updatePassword(userId, passwordHash) {
 export function updateUsername(userId, username) {
   db.prepare('UPDATE users SET username = ? WHERE id = ?').run(username, userId);
   return getUserById(userId);
+}
+
+export function getGameSave(userId, gameId) {
+  const row = db.prepare('SELECT state, revision, updated_at FROM game_saves WHERE user_id = ? AND game_id = ?').get(userId, gameId);
+  if (!row) return null;
+  try {
+    return { state: JSON.parse(row.state), revision: row.revision, updatedAt: row.updated_at };
+  } catch {
+    return null;
+  }
+}
+
+export function upsertGameSave({ userId, gameId, state, revision }) {
+  const current = getGameSave(userId, gameId);
+  if (current && Number(revision) !== current.revision) {
+    return { conflict: true, save: current };
+  }
+  const now = new Date().toISOString();
+  const nextRevision = (current?.revision || 0) + 1;
+  db.prepare(`
+    INSERT INTO game_saves (user_id, game_id, state, revision, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, game_id) DO UPDATE SET
+      state = excluded.state,
+      revision = excluded.revision,
+      updated_at = excluded.updated_at
+  `).run(userId, gameId, JSON.stringify(state), nextRevision, current ? now : now, now);
+  return { conflict: false, save: { state, revision: nextRevision, updatedAt: now } };
+}
+
+export function deleteGameSave(userId, gameId) {
+  return db.prepare('DELETE FROM game_saves WHERE user_id = ? AND game_id = ?').run(userId, gameId).changes;
 }
 
 export function createSession({ tokenHash, userId, expiresAt }) {

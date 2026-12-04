@@ -113,6 +113,9 @@ import {
   getPage,
   getPageBreadcrumb,
   getPageLinks,
+  getGameSave,
+  upsertGameSave,
+  deleteGameSave,
   getPublicBootstrap,
   getPublicPage,
   getPublicPageBreadcrumb,
@@ -925,6 +928,44 @@ app.get('/api/bootstrap', { preHandler: requireAuth }, async (req) => ({
 /* ------------------------------------------------------------------ */
 /* public read-only API                                                */
 /* ------------------------------------------------------------------ */
+
+const GAME_SAVE_LIMIT = 200 * 1024;
+const GAME_ID = 'rpg';
+
+function validRpgSave(state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return false;
+  if (state.version !== 3) return false;
+  if (!['warrior', 'mage', 'tank'].includes(state.classId)) return false;
+  if (!Number.isInteger(state.stage) || state.stage < 1 || state.stage > 7) return false;
+  if (!Number.isInteger(state.wave) || state.wave < 1 || state.wave > 3) return false;
+  if (!Array.isArray(state.bag) || state.bag.length > 10) return false;
+  if (!state.equipped || typeof state.equipped !== 'object') return false;
+  if (!['map', 'brief', 'loot', 'between', 'rest', 'defeat', 'victory'].includes(state.status)) return false;
+  return true;
+}
+
+app.get('/api/games/rpg/save', { preHandler: requireUser }, async (req) => ({
+  save: getGameSave(req.user.id, GAME_ID),
+}));
+
+app.put('/api/games/rpg/save', { preHandler: requireUser }, async (req, reply) => {
+  const body = req.body || {};
+  const state = body.state;
+  if (!validRpgSave(state)) return fail(reply, 400, 'INVALID_GAME_SAVE', '游戏存档格式不正确。');
+  if (JSON.stringify(state).length > GAME_SAVE_LIMIT) return fail(reply, 413, 'GAME_SAVE_TOO_LARGE', '游戏存档过大。');
+  const revision = Number.isInteger(body.revision) ? body.revision : 0;
+  const result = upsertGameSave({ userId: req.user.id, gameId: GAME_ID, state, revision });
+  if (result.conflict) {
+    reply.code(409);
+    return { error: 'SAVE_CONFLICT', message: '存档已被另一个页面更新。', save: result.save };
+  }
+  return { save: result.save };
+});
+
+app.delete('/api/games/rpg/save', { preHandler: requireUser }, async (req) => ({
+  ok: true,
+  deleted: deleteGameSave(req.user.id, GAME_ID),
+}));
 
 app.get('/api/public/bootstrap', async () => ({
   ...getPublicBootstrap(),

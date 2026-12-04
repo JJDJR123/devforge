@@ -37,6 +37,7 @@ import { ChatView } from '../views/ChatView';
 import { FriendsView } from '../views/FriendsView';
 import { PlanningWorkspace } from '../views/PlanningWorkspace';
 import { NumericWorkbench } from '../views/NumericWorkbench';
+import { RpgGame } from '../views/RpgGame';
 import { NumericModels } from '../views/NumericModels';
 
 export function Shell() {
@@ -206,6 +207,7 @@ export function Shell() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/planning" element={<PlanningWorkspace guest={false} />} />
             <Route path="/planning/numeric" element={<NumericWorkbench guest={false} />} />
+            <Route path="/planning/games/rpg" element={<RpgGame />} />
             <Route path="/planning/models" element={<NumericModels />} />
             <Route path="/planning/models/:modelId" element={<NumericModels />} />
             <Route path="/module/:moduleId" element={<ModuleView />} />
