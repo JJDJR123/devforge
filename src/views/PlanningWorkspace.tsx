@@ -105,7 +105,7 @@ export function PlanningWorkspace({ guest }: { guest: boolean }) {
                     打开模型 <ArrowUpRight size={13} />
                   </button>
                 ) : tool.id === 'prototype' ? (
-                  <button type="button" className="planning-card-open" onClick={() => navigate('/planning/games/rpg')}>
+                  <button type="button" className="planning-card-open" onClick={() => navigate('/planning/prototypes')}>
                     进入原型 <ArrowUpRight size={13} />
                   </button>
                 ) : (

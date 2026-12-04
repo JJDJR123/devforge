@@ -218,7 +218,7 @@ export function RpgGame() {
   return (
     <div className="rpg-prototype-page">
       <section className="rpg-game rpg-prototype-card" data-rpg-screen={screenName}>
-      <button type="button" className="rpg-back" onClick={() => navigate('/planning')}>[返回策划工作台]</button>
+      <button type="button" className="rpg-back" onClick={() => navigate('/planning/prototypes')}>[返回实现原型]</button>
       <div className="rpg-card-head">
         <div><span>PROTOTYPE / 实现原型</span><strong>RPG 回合制小游戏</strong></div>
         <em>{user ? (cloudLoading ? '云存档读取中…' : cloudError ? '云存档异常' : '云存档已连接') : '游客试玩 · 不保存'}</em>
@@ -379,40 +379,81 @@ function FormulaPanel({ run }: { run: RunState | null }) {
     <section className="rpg-formula-panel" aria-label="这一局是怎么算出来的">
       <header>
         <span className="eyebrow">FORMULA / 这一局是怎么算出来的</span>
-        <p>公式区是只读解释，数值来自当前这一局；不是静态示例。</p>
+        <p>先看白话解释，再看数学式；最下面的代码只是实现对照。</p>
       </header>
       <div className="rpg-formula-grid">
         <article>
-          <h3>当前面板</h3>
-          <p>生命 {hp} · 防御 {def} · 攻击 {atk} · 速度 {spd} · 暴击 {crit}</p>
-          <code>HP/DEF/ATK = 职业基础 + Σ 装备实例（浮动后，再乘职业修正）</code>
+          <h3>面板是怎么来的</h3>
+          <p>装备数字先随机，再乘职业修正；速度不靠装备。</p>
+          <div className="rpg-formula-math">
+            生命 = 职业基础生命 × 修正 + Σ（装备实例生命 × 修正）<br />
+            防御 = 职业基础防御 × 修正 + Σ（装备实例防御 × 修正）<br />
+            攻击 = 职业基础攻击 × 修正 + Σ（装备实例攻击 × 修正）<br />
+            速度 = 职业固定值<br />
+            暴击点数 = Σ 装备实例暴击
+          </div>
+          <p className="rpg-formula-current">当前：生命 {hp} · 防御 {def} · 攻击 {atk} · 速度 {spd} · 暴击 {crit}</p>
+          <code>HP = base.hp × c.hp + Σ(item.hp) × c.hp</code>
         </article>
+
         <article>
-          <h3>伤害</h3>
-          <p>当前 K = {RULES.defenseK}</p>
-          <code>max(1, round(ATK × {damageMult} × 100 / (100 + DEF × {RULES.defenseK})))</code>
+          <h3>伤害为什么不是直接减法</h3>
+          <p>防御不是从攻击里直接扣掉，而是把 100 这个分母撑大；K 越大，防御越强。</p>
+          <div className="rpg-formula-math">
+            实际伤害 = max(1, round(攻击 × 伤害修正 × 100 ÷（100 + 防御 × K）））
+          </div>
+          <p className="rpg-formula-current">当前 K = {RULES.defenseK} · 攻击 {atk} · 防御 {def}</p>
+          <code>max(1, round(atk × damageMult × 100 ÷ (100 + def × K)))</code>
         </article>
+
         <article>
-          <h3>暴击</h3>
-          <p>暴击率 {crit} · 暴击伤害 ×{RULES.critDamage}</p>
-          <code>critRate = min({RULES.critRateCap * 100}%, CRIT / (CRIT + {RULES.critConstant}))</code>
+          <h3>暴击怎么算</h3>
+          <p>暴击点越多，暴击率越高，但收益会递减；暴击伤害固定为 1.5 倍。</p>
+          <div className="rpg-formula-math">
+            暴击率 = min(75%, 暴击点数 ÷（暴击点数 + 100））<br />
+            暴击伤害 = round(普通伤害 × 1.5)
+          </div>
+          <p className="rpg-formula-current">当前暴击率：{crit}</p>
+          <code>critRate = min(0.75, crit ÷ (crit + 100))</code>
         </article>
+
         <article>
-          <h3>行动条</h3>
-          <p>每个单位独立 AV，速度越高行动越频繁</p>
-          <code>AV = {RULES.actionValueScale} / SPD；AV 相同玩家优先；{RULES.actionLimit} 次行动上限</code>
+          <h3>谁先出手</h3>
+          <p>每个单位有自己的行动条；速度越高，行动间隔越短，出手次数越多。同 AV 时玩家优先。</p>
+          <div className="rpg-formula-math">
+            行动间隔 = 10000 ÷ 速度<br />
+            下次行动时间 = 当前时间 + 行动间隔
+          </div>
+          <p className="rpg-formula-current">当前速度：{spd} · 最多 {RULES.actionLimit} 次行动</p>
+          <code>AV = 10000 ÷ spd; nextAt += AV</code>
         </article>
+
         <article>
-          <h3>装备实例</h3>
-          <p>装备表是基础值；每件掉落实例永久浮动</p>
-          <code>每次掉落四维独立 × 0.95–1.05，Math.round，最低 1</code>
+          <h3>装备实例为什么和表不一样</h3>
+          <p>装备表是固定基准；每件掉落实例在生成时四维各随机一次，之后永久固定，不再重掷。</p>
+          <div className="rpg-formula-math">
+            实例属性 = max(1, round(基础属性 × 随机系数))<br />
+            随机系数 ∈ [0.95, 1.05]，生命/防御/攻击/暴击各抽一次
+          </div>
+          <p className="rpg-formula-current">同 ID 的不同实例，数值可能不同。</p>
+          <code>factor = 0.95 + random() × 0.10</code>
         </article>
+
         <article>
-          <h3>掉落与关卡</h3>
-          <p>{stage ? `第 ${stage.stage} 关 · 掉落 v${stage.dropTier}` : '未进入关卡'}</p>
-          <code>第 1/2 小结 60%，第 3 小结 100%；第 n 关掉 vn，第 7 关 v6</code>
+          <h3>掉落和关卡</h3>
+          <p>前两个小结有概率掉落，第三小结必掉；关卡越高，装备品级越高。</p>
+          <div className="rpg-formula-math">
+            第 1/2 小结掉落率 = 60%<br />
+            第 3 小结掉落率 = 100%<br />
+            第 n 关掉落品级 = min(n, 6)
+          </div>
+          <p className="rpg-formula-current">{stage ? `当前第 ${stage.stage} 关 · 掉落 v${stage.dropTier}` : '尚未进入关卡'}</p>
+          <code>chance = wave === 3 ? 1 : 0.6</code>
         </article>
       </div>
+      <p className="rpg-formula-boundary">
+        边界：第一版只有普通攻击和暴击，不含主动技能、怪物暴击、速度装备和战斗中的额外随机浮动。
+      </p>
     </section>
   );
 }

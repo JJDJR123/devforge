@@ -127,3 +127,37 @@
   .rpg-card-head { align-items: flex-start; flex-direction: column; }
   .rpg-formula-grid { grid-template-columns: 1fr; }
 }
+
+.rpg-formula-math {
+  margin: 8px 0;
+  padding: 8px 9px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 11px;
+  line-height: 1.9;
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+}
+.rpg-formula-current {
+  margin: 5px 0 0 !important;
+  color: var(--muted) !important;
+  font-family: var(--font-mono);
+  font-size: 8px !important;
+}
+.rpg-formula-grid code {
+  display: block;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  color: var(--faint);
+  font-size: 7px;
+  opacity: .8;
+}
+.rpg-formula-boundary {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  color: var(--faint);
+  font-size: 8px;
+  line-height: 1.7;
+}
