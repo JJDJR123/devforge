@@ -532,6 +532,7 @@ function StatLine({
   spd,
   crit,
   targetDef,
+  targetHp,
   targetLabel,
 }: {
   atk: number;
@@ -539,13 +540,14 @@ function StatLine({
   spd: number;
   crit: string;
   targetDef?: number;
+  targetHp?: number;
   targetLabel?: string;
 }) {
   const hit = targetDef == null ? null : baseDamage(atk, targetDef);
   return (
     <>
       <p className="rpg-line rpg-stat-primary">
-        {hit == null ? `攻击 ${atk}` : `每击约 ${hit}${targetLabel ? `（对${targetLabel}）` : ''}`}
+        {hit == null ? `攻击 ${atk}` : targetHp != null ? `每击约 ${damageShare(hit, targetHp)}% 目标生命（约 ${hit}）` : `每击约 ${hit}${targetLabel ? `（对${targetLabel}）` : ''}`}
         {' · '}防御 {def}（减伤 {mitigation(def)}%）
         {' · '}行动间隔 {actionInterval(spd)}
         {' · '}暴击 {crit}
@@ -592,7 +594,7 @@ function MonsterLine({
         {dead ? '（倒下）' : ''}
       </p>
       <p className="rpg-line rpg-stat-primary">
-        每击约 {hit}（占你生命 {damageShare(hit, playerHp)}%）
+        每击约 {damageShare(hit, playerHp)}% 你生命（约 {hit}）
         {' · '}减伤 {mitigation(def)}%
         {' · '}行动间隔 {actionInterval(spd)}
       </p>
@@ -655,11 +657,11 @@ function BriefScreen({ run, onFight, onMap }: { run: RunState; onFight: () => vo
       <h1>{title}</h1>
       <p className="rpg-line">{run.chain ? '沿用当前生命，这一小结没有回复。' : '从地图进入，满血开战。'}</p>
       <p className="rpg-line">{lifeLine(run.hp, panel.hp)}</p>
-      <StatLine atk={panel.atk} def={panel.def} spd={panel.spd} crit={formatCritRate(panel.crit)} targetDef={first?.def} targetLabel="当前目标" />
+      <StatLine atk={panel.atk} def={panel.def} spd={panel.spd} crit={formatCritRate(panel.crit)} targetDef={first?.def} targetHp={first?.hp} targetLabel="当前目标" />
       {first ? (
         <p className="rpg-line rpg-forecast">
-          你每击约 {playerHit}，约 {Math.max(1, Math.ceil(first.hp / Math.max(1, playerHit ?? 1)))} 刀击倒{first.displayName}
-          {' · '}对方每击约 {monsterHit}，占你生命 {damageShare(monsterHit ?? 0, panel.hp)}%
+          你每击约 {damageShare(playerHit ?? 0, first.hp)}% 目标生命，约 {Math.max(1, Math.ceil(first.hp / Math.max(1, playerHit ?? 1)))} 刀击倒{first.displayName}
+          {' · '}对方每击约 {damageShare(monsterHit ?? 0, panel.hp)}% 你生命（约 {monsterHit}）
         </p>
       ) : null}
       {(run.encounter?.monsters ?? []).map((mon) => (
@@ -710,7 +712,7 @@ function BattleScreen({
       <h1>{title}</h1>
       <p className="rpg-line">你 · {run.className}    行动 {battle.actionCount}/{RULES.actionLimit}</p>
       <p className="rpg-line">{lifeLine(battle.player.hp, battle.player.maxHp)}</p>
-      <StatLine atk={battle.player.atk} def={battle.player.def} spd={battle.player.spd} crit={formatCritRate(battle.player.crit)} targetDef={target?.def} targetLabel="当前目标" />
+      <StatLine atk={battle.player.atk} def={battle.player.def} spd={battle.player.spd} crit={formatCritRate(battle.player.crit)} targetDef={target?.def} targetHp={target?.hp} targetLabel="当前目标" />
       <p className="rpg-rule">-------- 敌人 --------</p>
       {battle.monsters.map((mon) => {
         const dead = mon.hpLeft <= 0;
