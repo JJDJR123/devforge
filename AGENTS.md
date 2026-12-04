@@ -14,6 +14,17 @@ For any request that introduces a new system, mechanic, data model, route, progr
 Use the installed skill `devforge-planning` for the full protocol.  
 Small, reversible fixes can be done directly when the request is unambiguous.
 
+## Prototype branches are reference, not production
+
+Branches from `cursor/*`, Grok, or another coding agent are **prototypes** unless the user explicitly says otherwise.
+
+- Do not merge a prototype branch directly into `main`.
+- Do not treat its UI, routes, persistence, or copy as final.
+- Extract reusable pieces: domain rules, pure functions, tests, type shapes.
+- Rewrite UI, routing, account state, persistence, and any rule that conflicts with the current spec.
+- If the prototype is based on an old `main`, create a fresh branch from current `main` and cherry-pick only the reusable files.
+- Re-run the prototype's tests after extraction; then add tests for the rewritten behavior.
+
 ## Current truth
 
 - Current handover suite: [`docs/handover/README.md`](docs/handover/README.md)
