@@ -4,7 +4,13 @@ import { api } from '../api';
 import { PublicBlockEditor } from './PublicBlockEditor';
 import { useApp } from '../state/AppContext';
 import { applyTheme, THEME_DEFAULTS } from '../theme';
-import type { PublicBootstrap, ResumeCard, ResumeDetail, ResumePublic } from '../types';
+import type { PublicBootstrap, ResumeCard, ResumeDetail, ResumeFact, ResumeProfile, ResumePublic } from '../types';
+
+type OpenResume = ResumePublic & {
+  profile: ResumeProfile;
+  facts: ResumeFact[];
+  cards: ResumeCard[];
+};
 import { getErrorMessage } from '../utils';
 import '../styles/resume.css';
 
@@ -50,10 +56,12 @@ function returnToAdmin() {
 function ResumeFrame({
   name,
   role,
+  isolated,
   children,
 }: {
   name: string;
   role: string;
+  isolated: boolean;
   children: ReactNode;
 }) {
   const { user } = useApp();
@@ -70,6 +78,7 @@ function ResumeFrame({
           <span>{name || '杨浩源'}</span>
         </Link>
         <div className="resume-actions">
+          {isolated ? <span className="resume-chip">仅管理员预览</span> : null}
           {role ? <span className="resume-chip">{role}</span> : null}
           <Link className="resume-btn primary" to="/library">大千图书馆</Link>
           {showReturn ? (
@@ -99,7 +108,7 @@ function Cover({ card, large = false }: { card: Pick<ResumeCard, 'coverUrl' | 'g
   );
 }
 
-function ResumeOverview({ data }: { data: ResumePublic }) {
+function ResumeOverview({ data }: { data: OpenResume }) {
   useEffect(() => {
     const previous = document.title;
     document.title = `${data.profile.name} · 个人简历`;
@@ -277,6 +286,7 @@ function ResumeDetailView({ profileName }: { profileName: string }) {
 }
 
 export function ResumeSite() {
+  const { user } = useApp();
   const [data, setData] = useState<ResumePublic | null>(null);
   const [error, setError] = useState('');
 
@@ -288,6 +298,9 @@ export function ResumeSite() {
     return () => { cancelled = true; };
   }, []);
 
+  if (!data?.published && user?.role !== 'admin' && (data || error)) {
+    return <Navigate to="/" replace />;
+  }
   if (error) {
     return (
       <div className="resume-site">
@@ -300,7 +313,8 @@ export function ResumeSite() {
       </div>
     );
   }
-  if (!data) {
+  if (!data?.profile || !data.facts || !data.cards) {
+    if (data) return <Navigate to="/" replace />;
     return (
       <div className="resume-site">
         <div className="resume-loading"><p>正在打开简历…</p></div>
@@ -308,11 +322,13 @@ export function ResumeSite() {
     );
   }
 
+  const resume: OpenResume = data as OpenResume;
+
   return (
-    <ResumeFrame name={data.profile.name} role={data.profile.role}>
+    <ResumeFrame name={resume.profile.name} role={resume.profile.role} isolated={!resume.published}>
       <Routes>
-        <Route path="/resume" element={<ResumeOverview data={data} />} />
-        <Route path="/resume/:source/:id" element={<ResumeDetailView profileName={data.profile.name} />} />
+        <Route path="/resume" element={<ResumeOverview data={resume} />} />
+        <Route path="/resume/:source/:id" element={<ResumeDetailView profileName={resume.profile.name} />} />
         <Route path="*" element={<Navigate to="/resume" replace />} />
       </Routes>
     </ResumeFrame>

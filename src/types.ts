@@ -366,7 +366,7 @@ export type AuthStatus = {
   setupRequired: boolean;
   authenticated: boolean;
   user: User | null;
-  resumeEnabled?: boolean;
+  resumePublished?: boolean;
   icp?: {
     number: string;
     link: string;
@@ -402,10 +402,10 @@ export type ResumeCard = {
 };
 
 export type ResumePublic = {
-  enabled: boolean;
-  profile: ResumeProfile;
-  facts: ResumeFact[];
-  cards: ResumeCard[];
+  published: boolean;
+  profile?: ResumeProfile;
+  facts?: ResumeFact[];
+  cards?: ResumeCard[];
 };
 
 export type ResumeDetail = ResumeCard & {
@@ -437,7 +437,7 @@ export type ResumeCustom = {
 };
 
 export type ResumeSettings = ResumeProfile & {
-  enabled: boolean;
+  published: boolean;
   picks: ResumePick[];
   customs: ResumeCustom[];
 };
@@ -483,7 +483,7 @@ export type ResumeAdmin = {
 export type PublicBootstrap = {
   site: SiteSettings;
   theme: Theme;
-  resumeEnabled?: boolean;
+  resumePublished?: boolean;
   modules: Module[];
   pages: PageMeta[];
   recent: PageMeta[];

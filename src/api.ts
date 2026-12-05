@@ -327,7 +327,7 @@ export const api = {
 
   adminResume: () => request<ResumeAdmin>('/api/admin/resume'),
 
-  saveResume: (input: Pick<ResumeSettings, 'enabled' | 'name' | 'role' | 'tagline' | 'bio' | 'picks' | 'customs'>) =>
+  saveResume: (input: Pick<ResumeSettings, 'published' | 'name' | 'role' | 'tagline' | 'bio' | 'picks' | 'customs'>) =>
     request<ResumeAdmin>('/api/admin/resume', { method: 'PUT', body: input }),
 
   publicPage: (id: string) =>

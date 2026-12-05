@@ -35,15 +35,15 @@ function PublicGate({
   onExitGuest?: () => void;
 }) {
   const location = useLocation();
-  const { resumeEnabled } = useApp();
+  const { resumePublished } = useApp();
   const path = location.pathname.replace(/\/+$/, '') || '/';
-  if (resumeEnabled && path === '/') return <Navigate to="/resume" replace />;
-  if (!resumeEnabled && path === '/library') return <Navigate to="/" replace />;
+  if (resumePublished && path === '/') return <Navigate to="/resume" replace />;
+  if (!resumePublished && path === '/library') return <Navigate to="/" replace />;
   return <PublicApp preview={preview} member={member} onExitGuest={onExitGuest} />;
 }
 
 export function App() {
-  const { phase, data, user, resumeEnabled } = useApp();
+  const { phase, data, user, resumePublished } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [entryMode, setEntryMode] = useState<EntryMode>(readEntryMode);
@@ -127,7 +127,7 @@ export function App() {
         />
       );
     }
-    if (resumeEnabled && location.pathname.replace(/\/+$/, '') === '/') {
+    if (resumePublished && location.pathname.replace(/\/+$/, '') === '/') {
       return <Navigate to="/resume" replace />;
     }
     if (entryMode === 'guest') return <PublicGate onExitGuest={exitGuest} />;

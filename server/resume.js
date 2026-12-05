@@ -18,12 +18,16 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TONES = ['tone-a', 'tone-b', 'tone-c', 'tone-d', 'tone-e'];
 
 const DEFAULT_RESUME = {
-  enabled: false,
   name: '杨浩源',
   role: '战斗策划',
   tagline: '关注手感、节奏与可读性',
   bio: '用作品说话：横版小品、射击手感练习，以及战斗手感笔记。',
 };
+
+/** Guest-facing resume is closed unless this exact flag was saved as true. */
+export function isResumePublished(settings = getResumeSettings()) {
+  return settings.published === true;
+}
 
 /** Known facts only. These are not editable and are not stored as free-form history. */
 export const RESUME_FACTS = [
@@ -200,7 +204,9 @@ export function getResumeSettings() {
     ? source.customs.map(normalizeCustom).filter(Boolean).slice(0, 40)
     : [];
   return {
-    enabled: cleanBool(source.enabled, DEFAULT_RESUME.enabled),
+    // Ignore a legacy `enabled` flag. Older preview builds stored that as
+    // "show the resume", which must not open the site to guests.
+    published: source.published === true,
     name: cleanLine(source.name, 40, DEFAULT_RESUME.name),
     role: cleanLine(source.role, 40, DEFAULT_RESUME.role),
     tagline: cleanLine(source.tagline, 80, DEFAULT_RESUME.tagline),
@@ -220,7 +226,7 @@ export function updateResumeSettings(patch) {
     ? body.customs.map(normalizeCustom).filter(Boolean).slice(0, 40)
     : current.customs;
   const next = {
-    enabled: body.enabled === undefined ? current.enabled : cleanBool(body.enabled, false),
+    published: body.published === undefined ? current.published : body.published === true,
     name: body.name === undefined ? current.name : (cleanLine(body.name, 40) || DEFAULT_RESUME.name),
     role: body.role === undefined ? current.role : (cleanLine(body.role, 40) || DEFAULT_RESUME.role),
     tagline: body.tagline === undefined ? current.tagline : (cleanLine(body.tagline, 80) || DEFAULT_RESUME.tagline),
@@ -232,7 +238,12 @@ export function updateResumeSettings(patch) {
   return getResumeSettings();
 }
 
-function buildPublicCards(settings) {
+function mapAssetUrl(url, publishAssets) {
+  const value = String(url || '');
+  return publishAssets ? publicAssetUrl(value) : value;
+}
+
+function buildPublicCards(settings, { publishAssets = false } = {}) {
   const cards = [];
   for (const pick of settings.picks) {
     if (!pick.enabled) continue;
@@ -246,7 +257,7 @@ function buildPublicCards(settings) {
         blurb: snippet(project.description, '站内小项目。'),
         typeLabel: TYPE_LABEL.project,
         roleLabel: projectRole(project.kind),
-        coverUrl: publicAssetUrl(project.coverUrl),
+        coverUrl: mapAssetUrl(project.coverUrl, publishAssets),
         glyph: glyphFrom('', project.title),
         order: pick.order,
         entryUrl: cleanEntryUrl(project.entryUrl),
@@ -270,7 +281,7 @@ function buildPublicCards(settings) {
         blurb: snippet(text, '站内笔记。'),
         typeLabel: TYPE_LABEL.page,
         roleLabel: snippet(module?.title || '笔记', '笔记', 16),
-        coverUrl: publicAssetUrl(firstImageUrl(page.blocks)),
+        coverUrl: mapAssetUrl(firstImageUrl(page.blocks), publishAssets),
         glyph: glyphFrom('', page.title),
         order: pick.order,
         entryUrl: '',
@@ -278,7 +289,7 @@ function buildPublicCards(settings) {
         fileName: '',
         libraryUrl: `/page/${page.id}`,
         body: '',
-        blocks: publicBlocks(page.blocks),
+        blocks: publishAssets ? publicBlocks(page.blocks) : (Array.isArray(page.blocks) ? page.blocks : []),
       });
       continue;
     }
@@ -315,7 +326,7 @@ function buildPublicCards(settings) {
       blurb: snippet(custom.blurb, '自定义简历条目。'),
       typeLabel: TYPE_LABEL.custom,
       roleLabel: custom.roleLabel || '自定义',
-      coverUrl: publicAssetUrl(custom.coverUrl),
+      coverUrl: mapAssetUrl(custom.coverUrl, publishAssets),
       glyph: custom.coverGlyph || glyphFrom('', custom.title),
       order: custom.order,
       entryUrl: '',
@@ -348,8 +359,9 @@ function presentCard(card) {
 
 export function getPublicResume() {
   const settings = getResumeSettings();
+  const published = isResumePublished(settings);
   return {
-    enabled: settings.enabled,
+    published,
     profile: {
       name: settings.name,
       role: settings.role,
@@ -357,14 +369,15 @@ export function getPublicResume() {
       bio: settings.bio,
     },
     facts: RESUME_FACTS,
-    cards: buildPublicCards(settings).map(presentCard),
+    cards: buildPublicCards(settings, { publishAssets: published }).map(presentCard),
   };
 }
 
 export function getPublicResumeCard(source, id) {
   if (!SOURCES.has(source) && source !== 'custom') return null;
   if (!isUuid(id)) return null;
-  const card = buildPublicCards(getResumeSettings()).find((item) => item.source === source && item.id === id);
+  const settings = getResumeSettings();
+  const card = buildPublicCards(settings, { publishAssets: isResumePublished(settings) }).find((item) => item.source === source && item.id === id);
   if (!card) return null;
   return {
     ...presentCard(card),
@@ -378,7 +391,8 @@ export function getPublicResumeCard(source, id) {
 }
 
 export function publicResumeCoverUrls() {
-  return buildPublicCards(getResumeSettings()).map((card) => card.coverUrl).filter(Boolean);
+  if (!isResumePublished()) return [];
+  return buildPublicCards(getResumeSettings(), { publishAssets: true }).map((card) => card.coverUrl).filter(Boolean);
 }
 
 export function resumeCoverRefs() {

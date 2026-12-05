@@ -155,7 +155,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
     );
   }
 
-  const homePath = data.resumeEnabled ? '/library' : '/';
+  const homePath = data.resumePublished ? '/library' : '/';
   const title = location.pathname.startsWith('/planning')
     ? '策划工作台'
     : location.pathname.startsWith('/module/')

@@ -22,7 +22,7 @@ type Catalog = {
 type PickDraft = { enabled: boolean; order: number };
 
 const EMPTY_SETTINGS: ResumeSettings = {
-  enabled: false,
+  published: false,
   name: '杨浩源',
   role: '战斗策划',
   tagline: '关注手感、节奏与可读性',
@@ -69,7 +69,7 @@ function newCustom(order: number): ResumeCustom {
 
 export function HiringView() {
   const { toast } = useToast();
-  const { setResumeEnabled } = useApp();
+  const { setResumePublished } = useApp();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState<ResumeSettings>(EMPTY_SETTINGS);
@@ -145,7 +145,7 @@ export function HiringView() {
     setSaving(true);
     try {
       const result = await api.saveResume({
-        enabled: settings.enabled,
+        published: settings.published,
         name: settings.name,
         role: settings.role,
         tagline: settings.tagline,
@@ -165,7 +165,7 @@ export function HiringView() {
         drafts: nextDrafts,
         customs: result.settings.customs,
       }));
-      setResumeEnabled(result.settings.enabled);
+      setResumePublished(result.settings.published);
       setSaving(false);
       return true;
     } catch (error) {
@@ -195,34 +195,34 @@ export function HiringView() {
   return (
     <div className="hiring-page">
       <h1>求职模式</h1>
-      <p className="hiring-lead">仅管理员可见。在此开关简历站、编辑身份与卡片；访客前台只读，没有编辑按钮，也不公开联系方式或 PDF。</p>
+      <p className="hiring-lead">仅管理员可见、可编辑。默认不对访客开放：客人仍看到现在的大千图书馆。这里不公开联系方式，也不提供 PDF。</p>
 
       <section className="hire-panel">
-        <h2>显示个人简历网站</h2>
+        <h2>对访客开放</h2>
         <p className="hire-hint">
-          打开并保存后，访客访问 <span className="resume-path">/</span> 会跳转到 <span className="resume-path">/resume</span>。
-          关闭并保存后，根路径恢复现在的「大千」公开首页。简历页顶栏可以进入大千图书馆。
+          默认关闭。关闭时，访客访问 <span className="resume-path">/</span> 仍是公开首页，打开 <span className="resume-path">/resume</span> 也会回到图书馆，公开接口不返回简历内容。
+          打开并保存后，访客访问 <span className="resume-path">/</span> 会进入 <span className="resume-path">/resume</span>，并可以阅读简历。管理员在关闭时仍可预览和编辑。
         </p>
         <div className="hire-switch-row">
           <div>
-            <strong>显示个人简历网站</strong>
+            <strong>对访客开放</strong>
             <div className="sub" style={{ color: 'var(--ink-mute)', fontSize: '0.88em', marginTop: 4 }}>
-              当前{dirty ? '未保存草稿' : '已保存'}：{settings.enabled ? '打开' : '关闭'}
+              当前{dirty ? '未保存草稿' : '已保存'}：{settings.published ? '对访客开放' : '仅管理员'}
             </div>
           </div>
-          <label className="hire-switch" title="显示个人简历网站">
+          <label className="hire-switch" title="对访客开放">
             <input
               type="checkbox"
-              checked={settings.enabled}
-              aria-label="显示个人简历网站"
-              onChange={(event) => setSettings({ ...settings, enabled: event.target.checked })}
+              checked={settings.published}
+              aria-label="对访客开放"
+              onChange={(event) => setSettings({ ...settings, published: event.target.checked })}
             />
             <span className="slider" />
           </label>
         </div>
         <div className="hire-actions">
           <button type="button" className="resume-btn primary" onClick={() => { void preview('/resume'); }} disabled={saving}>
-            预览访客视角
+            预览简历
           </button>
           <button type="button" className="resume-btn" onClick={() => { void preview('/'); }} disabled={saving}>
             查看根路径
@@ -381,7 +381,7 @@ export function HiringView() {
           {saving ? '保存中…' : '保存'}
         </button>
         <button type="button" className="resume-btn" onClick={() => { void preview('/resume'); }} disabled={saving}>
-          预览访客视角
+          预览简历
         </button>
       </div>
     </div>

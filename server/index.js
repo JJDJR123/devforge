@@ -168,7 +168,7 @@ import {
   getPublicResume,
   getPublicResumeCard,
   getResumeAdmin,
-  getResumeSettings,
+  isResumePublished,
   publicResumeCoverUrls,
   resumeCoverRefs,
   updateResumeSettings,
@@ -308,7 +308,7 @@ app.get('/api/health', async () => ({
 app.get('/api/auth/status', async (req) => {
   const icp = { number: ICP_NUMBER, link: ICP_LINK };
   if (countUsers() === 0) {
-    return { setupRequired: true, authenticated: false, user: null, icp, resumeEnabled: false };
+    return { setupRequired: true, authenticated: false, user: null, icp, resumePublished: false };
   }
   const session = resolveSession(req);
   return {
@@ -316,7 +316,7 @@ app.get('/api/auth/status', async (req) => {
     authenticated: Boolean(session),
     user: session?.user || null,
     icp,
-    resumeEnabled: getResumeSettings().enabled,
+    resumePublished: isResumePublished(),
   };
 });
 
@@ -931,7 +931,7 @@ app.get('/api/bootstrap', { preHandler: requireAuth }, async (req) => ({
 
 app.get('/api/public/bootstrap', async () => ({
   ...getPublicBootstrap(),
-  resumeEnabled: getResumeSettings().enabled,
+  resumePublished: isResumePublished(),
   icp: { number: ICP_NUMBER, link: ICP_LINK },
 }));
 
@@ -965,9 +965,19 @@ app.get('/api/public/kb', async (req) => ({
 
 app.get('/api/public/projects', async () => ({ projects: listProjects({ publicOnly: true }) }));
 
-app.get('/api/public/resume', async () => getPublicResume());
+function resumeRequestIsAdmin(req) {
+  return resolveSession(req)?.user?.role === 'admin';
+}
+
+app.get('/api/public/resume', async (req) => {
+  if (!isResumePublished() && !resumeRequestIsAdmin(req)) return { published: false };
+  return getPublicResume();
+});
 
 app.get('/api/public/resume/:source/:id', async (req, reply) => {
+  if (!isResumePublished() && !resumeRequestIsAdmin(req)) {
+    return fail(reply, 404, 'NOT_FOUND', '页面不存在。');
+  }
   const card = getPublicResumeCard(req.params.source, req.params.id);
   if (!card) return fail(reply, 404, 'NOT_FOUND', '这篇作品不在简历页上，或尚未公开。');
   return card;
