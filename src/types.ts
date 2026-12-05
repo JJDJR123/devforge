@@ -366,15 +366,124 @@ export type AuthStatus = {
   setupRequired: boolean;
   authenticated: boolean;
   user: User | null;
+  resumePublished?: boolean;
   icp?: {
     number: string;
     link: string;
   };
 };
 
+export type ResumeSource = 'project' | 'page' | 'portfolio' | 'custom';
+
+export type ResumeFact = {
+  when: string;
+  title: string;
+  detail: string;
+};
+
+export type ResumeProfile = {
+  name: string;
+  role: string;
+  tagline: string;
+  bio: string;
+};
+
+export type ResumeCard = {
+  source: ResumeSource;
+  id: string;
+  title: string;
+  blurb: string;
+  typeLabel: string;
+  roleLabel: string;
+  coverUrl: string;
+  glyph: string;
+  tone: string;
+  order: number;
+};
+
+export type ResumePublic = {
+  published: boolean;
+  profile?: ResumeProfile;
+  facts?: ResumeFact[];
+  cards?: ResumeCard[];
+};
+
+export type ResumeDetail = ResumeCard & {
+  body: string;
+  blocks: BlockRecord[];
+  downloadUrl: string;
+  fileName: string;
+  entryUrl: string;
+  libraryUrl: string;
+};
+
+export type ResumePick = {
+  source: Exclude<ResumeSource, 'custom'>;
+  id: string;
+  enabled: boolean;
+  order: number;
+};
+
+export type ResumeCustom = {
+  id: string;
+  title: string;
+  blurb: string;
+  body: string;
+  coverGlyph: string;
+  coverUrl: string;
+  roleLabel: string;
+  order: number;
+  enabled: boolean;
+};
+
+export type ResumeSettings = ResumeProfile & {
+  published: boolean;
+  picks: ResumePick[];
+  customs: ResumeCustom[];
+};
+
+export type ResumeCatalogProject = {
+  id: string;
+  title: string;
+  description: string;
+  kind: string;
+  isPublic: boolean;
+  coverUrl: string;
+};
+
+export type ResumeCatalogPage = {
+  id: string;
+  title: string;
+  icon: string;
+  moduleTitle: string;
+  isPublic: boolean;
+  snippet: string;
+};
+
+export type ResumeCatalogPortfolio = {
+  id: string;
+  title: string;
+  description: string;
+  visible: boolean;
+  mime: string;
+  originalName: string;
+};
+
+export type ResumeAdmin = {
+  settings: ResumeSettings;
+  facts: ResumeFact[];
+  catalog: {
+    projects: ResumeCatalogProject[];
+    pages: ResumeCatalogPage[];
+    portfolio: ResumeCatalogPortfolio[];
+  };
+  missing: ResumePick[];
+};
+
 export type PublicBootstrap = {
   site: SiteSettings;
   theme: Theme;
+  resumePublished?: boolean;
   modules: Module[];
   pages: PageMeta[];
   recent: PageMeta[];

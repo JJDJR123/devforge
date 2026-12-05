@@ -164,6 +164,15 @@ import {
   updateSiteSettings,
   updateUsername,
 } from './db.js';
+import {
+  getPublicResume,
+  getPublicResumeCard,
+  getResumeAdmin,
+  isResumePublished,
+  publicResumeCoverUrls,
+  resumeCoverRefs,
+  updateResumeSettings,
+} from './resume.js';
 import { installGameArchive, removeGameArchive, resolveGameFile } from './game-archive.js';
 import { chatWithAI, AIError, getAIStatus, setAIModel } from './ai.js';
 
@@ -299,7 +308,7 @@ app.get('/api/health', async () => ({
 app.get('/api/auth/status', async (req) => {
   const icp = { number: ICP_NUMBER, link: ICP_LINK };
   if (countUsers() === 0) {
-    return { setupRequired: true, authenticated: false, user: null, icp };
+    return { setupRequired: true, authenticated: false, user: null, icp, resumePublished: false };
   }
   const session = resolveSession(req);
   return {
@@ -307,6 +316,7 @@ app.get('/api/auth/status', async (req) => {
     authenticated: Boolean(session),
     user: session?.user || null,
     icp,
+    resumePublished: isResumePublished(),
   };
 });
 
@@ -921,6 +931,7 @@ app.get('/api/bootstrap', { preHandler: requireAuth }, async (req) => ({
 
 app.get('/api/public/bootstrap', async () => ({
   ...getPublicBootstrap(),
+  resumePublished: isResumePublished(),
   icp: { number: ICP_NUMBER, link: ICP_LINK },
 }));
 
@@ -953,6 +964,35 @@ app.get('/api/public/kb', async (req) => ({
 }));
 
 app.get('/api/public/projects', async () => ({ projects: listProjects({ publicOnly: true }) }));
+
+function resumeRequestIsAdmin(req) {
+  return resolveSession(req)?.user?.role === 'admin';
+}
+
+app.get('/api/public/resume', async (req) => {
+  if (!isResumePublished() && !resumeRequestIsAdmin(req)) return { published: false };
+  return getPublicResume();
+});
+
+app.get('/api/public/resume/:source/:id', async (req, reply) => {
+  if (!isResumePublished() && !resumeRequestIsAdmin(req)) {
+    return fail(reply, 404, 'NOT_FOUND', '页面不存在。');
+  }
+  const card = getPublicResumeCard(req.params.source, req.params.id);
+  if (!card) return fail(reply, 404, 'NOT_FOUND', '这篇作品不在简历页上，或尚未公开。');
+  return card;
+});
+
+app.get('/api/admin/resume', { preHandler: requireAuth }, async () => getResumeAdmin());
+
+app.put('/api/admin/resume', { preHandler: requireAuth }, async (req, reply) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return fail(reply, 400, 'INVALID_BODY', '简历设置格式不正确。');
+  }
+  updateResumeSettings(body);
+  return getResumeAdmin();
+});
 
 app.get('/api/projects', { preHandler: requireAuth }, async () => ({ projects: listProjects() }));
 
@@ -1836,6 +1876,7 @@ function publicAssetIds() {
   };
   addUrl(getSiteSettings().logoUrl);
   for (const module of listPublicModules()) addUrl(module.iconUrl);
+  for (const url of publicResumeCoverUrls()) addUrl(url);
   const publicPages = new Set(listPublicPageMeta().map((page) => page.id));
   if (publicPages.size) {
     const rows = db.prepare('SELECT id, blocks FROM pages').all();
@@ -1860,6 +1901,9 @@ function collectAssetUsage() {
   };
 
   addUsage(assetIdFromUrl(getSiteSettings().logoUrl), 'site');
+  for (const ref of resumeCoverRefs()) {
+    addUsage(assetIdFromUrl(ref.url), 'page', `简历 · ${ref.label}`);
+  }
   for (const module of listModules()) {
     addUsage(assetIdFromUrl(module.iconUrl), 'module', module.title);
   }
