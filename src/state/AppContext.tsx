@@ -26,6 +26,8 @@ type AppContextValue = {
   login: (username: string, password: string) => Promise<void>;
   setup: (token: string, username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  resumePublished: boolean;
+  setResumePublished: (published: boolean) => void;
   retryBoot: () => void;
   refresh: () => Promise<void>;
   updateTheme: (patch: Partial<Theme>) => void;
@@ -56,6 +58,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [bootError, setBootError] = useState('');
   const [icp, setIcp] = useState<{ number: string; link: string } | null>(null);
+  const [resumePublished, setResumePublished] = useState(false);
   const dataRef = useRef<Bootstrap | null>(null);
   const themeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -85,6 +88,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const status: AuthStatus = await api.status();
       if (status.icp?.number) setIcp(status.icp);
+      setResumePublished(Boolean(status.resumePublished));
       if (status.setupRequired) {
         setPhase('setup');
         return;
@@ -236,6 +240,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     bootError,
     theme: data?.theme || readCachedTheme(),
     icp,
+    resumePublished,
+    setResumePublished,
     login,
     setup,
     logout,
@@ -252,6 +258,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     data,
     bootError,
     icp,
+    resumePublished,
     login,
     setup,
     logout,

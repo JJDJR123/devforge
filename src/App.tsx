@@ -7,6 +7,7 @@ import { ApplyScreen } from './components/ApplyScreen';
 import { BootError } from './components/BootError';
 import { Shell } from './components/Shell';
 import { PublicApp } from './public/PublicApp';
+import { ResumeSite } from './public/ResumeSite';
 import { WorksPage } from './public/WorksPage';
 
 const ENTRY_KEY = 'devforge.entry';
@@ -24,8 +25,25 @@ function readIntroSeen(): boolean {
   return sessionStorage.getItem(INTRO_KEY) === '1';
 }
 
+function PublicGate({
+  preview = false,
+  member = false,
+  onExitGuest,
+}: {
+  preview?: boolean;
+  member?: boolean;
+  onExitGuest?: () => void;
+}) {
+  const location = useLocation();
+  const { resumePublished } = useApp();
+  const path = location.pathname.replace(/\/+$/, '') || '/';
+  if (resumePublished && path === '/') return <Navigate to="/resume" replace />;
+  if (!resumePublished && path === '/library') return <Navigate to="/" replace />;
+  return <PublicApp preview={preview} member={member} onExitGuest={onExitGuest} />;
+}
+
 export function App() {
-  const { phase, data, user } = useApp();
+  const { phase, data, user, resumePublished } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [entryMode, setEntryMode] = useState<EntryMode>(readEntryMode);
@@ -34,6 +52,8 @@ export function App() {
   const isPlanningEntry = location.pathname.startsWith('/planning');
   const isApplyEntry = location.pathname.replace(/\/+$/, '') === '/apply';
   const isWorksEntry = location.pathname.replace(/\/+$/, '') === '/works';
+  const isResumeEntry = location.pathname === '/resume' || location.pathname.startsWith('/resume/');
+  const isLibraryEntry = location.pathname === '/library';
   const isForgePreview = location.pathname.replace(/\/+$/, '') === '/forge-preview';
   const preview = typeof sessionStorage !== 'undefined'
     && sessionStorage.getItem('devforge.preview') === '1';
@@ -80,20 +100,21 @@ export function App() {
   if (phase === 'loading') return <SplashScreen />;
   if (phase === 'error') return <BootError />;
   if (isWorksEntry) return <WorksPage />;
+  if (isResumeEntry) return <ResumeSite />;
   if (isApplyEntry) return <ApplyScreen />;
   if (phase === 'setup') {
     return <AuthScreen mode="setup" onLoginSuccess={() => rememberEntry('admin')} />;
   }
   if (user?.role === 'reader' && !isApplyEntry) {
     if (isAdminEntry || isForgePreview) return <Navigate to="/" replace />;
-    return <PublicApp member />;
+    return <PublicGate member />;
   }
   if (phase === 'login') {
     const enterGuest = () => {
       enterPublic();
       navigate('/', { replace: true });
     };
-    if (isPlanningEntry) return <PublicApp onExitGuest={exitGuest} />;
+    if (isPlanningEntry || isLibraryEntry) return <PublicGate onExitGuest={exitGuest} />;
     if (isAdminEntry) {
       return (
         <AuthScreen
@@ -106,8 +127,11 @@ export function App() {
         />
       );
     }
-    if (entryMode === 'guest') return <PublicApp onExitGuest={exitGuest} />;
-    if (introSeen) return <PublicApp onExitGuest={exitGuest} />;
+    if (resumePublished && location.pathname.replace(/\/+$/, '') === '/') {
+      return <Navigate to="/resume" replace />;
+    }
+    if (entryMode === 'guest') return <PublicGate onExitGuest={exitGuest} />;
+    if (introSeen) return <PublicGate onExitGuest={exitGuest} />;
     return (
       <AuthScreen
         mode="login"
@@ -120,16 +144,16 @@ export function App() {
   }
   if (phase === 'ready' && data) {
     if (isForgePreview) return <Navigate to="/" replace />;
-    if (isPlanningEntry) {
-      if (user?.role === 'admin') return <Shell />;
-      return <PublicApp member={user?.role === 'reader'} onExitGuest={exitGuest} />;
+    if (isPlanningEntry || isLibraryEntry) {
+      if (user?.role === 'admin' && !isLibraryEntry) return <Shell />;
+      return <PublicGate member={user?.role === 'reader'} onExitGuest={exitGuest} />;
     }
-    if (preview && !isAdminEntry) return <PublicApp preview />;
+    if (preview && !isAdminEntry) return <PublicGate preview />;
     if (isAdminEntry) return <Shell />;
-    if (entryMode === 'guest') return <PublicApp onExitGuest={exitGuest} />;
+    if (entryMode === 'guest') return <PublicGate onExitGuest={exitGuest} />;
     if (entryMode === 'admin') return <Shell />;
     if (!user) {
-      if (introSeen) return <PublicApp onExitGuest={exitGuest} />;
+      if (introSeen) return <PublicGate onExitGuest={exitGuest} />;
       return (
         <AuthScreen
           mode="login"

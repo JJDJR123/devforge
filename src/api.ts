@@ -31,6 +31,10 @@ import type {
   PageMeta,
   PublicBootstrap,
   RegistrationRequest,
+  ResumeAdmin,
+  ResumeDetail,
+  ResumePublic,
+  ResumeSettings,
   SearchResult,
   SiteSettings,
   Theme,
@@ -317,6 +321,16 @@ export const api = {
     request<AIChatResponse>('/api/ai/chat', { method: 'POST', body: input }),
 
   publicBootstrap: () => request<PublicBootstrap>('/api/public/bootstrap'),
+
+  publicResume: () => request<ResumePublic>('/api/public/resume'),
+
+  publicResumeCard: (source: string, id: string) =>
+    request<ResumeDetail>(`/api/public/resume/${encodeURIComponent(source)}/${encodeURIComponent(id)}`),
+
+  adminResume: () => request<ResumeAdmin>('/api/admin/resume'),
+
+  saveResume: (input: Pick<ResumeSettings, 'published' | 'name' | 'role' | 'tagline' | 'bio' | 'picks' | 'customs'>) =>
+    request<ResumeAdmin>('/api/admin/resume', { method: 'PUT', body: input }),
 
   publicPage: (id: string) =>
     request<{ page: Page; breadcrumb: Breadcrumb }>(`/api/public/pages/${encodeURIComponent(id)}`),

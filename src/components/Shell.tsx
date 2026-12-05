@@ -5,6 +5,7 @@ import {
   Briefcase,
   ClipboardList,
   Gamepad2,
+  IdCard,
   Images,
   LayoutDashboard,
   Megaphone,
@@ -27,6 +28,7 @@ import { cn, isApplePlatform } from '../utils';
 import { Dashboard } from '../views/Dashboard';
 import { ModuleView } from '../views/ModuleView';
 import { PageView } from '../views/PageView';
+import { HiringView } from '../views/HiringView';
 import { SettingsView } from '../views/SettingsView';
 import { KnowledgeView } from '../views/KnowledgeView';
 import { AssetsView } from '../views/AssetsView';
@@ -55,6 +57,7 @@ export function Shell() {
     { label: '总览', path: '/', icon: LayoutDashboard },
     { label: '策划', path: '/planning', icon: ClipboardList },
     { label: '设置', path: '/settings', icon: Settings },
+    { label: '求职模式', path: '/hiring', icon: IdCard },
     { label: '知识库', path: '/kb', icon: BookOpen },
     { label: '素材库', path: '/assets', icon: Images },
     { label: '作品集', path: '/portfolio', icon: Briefcase },
@@ -98,8 +101,10 @@ export function Shell() {
     ? '页面'
     : location.pathname.startsWith('/module/')
       ? '模块'
-      : location.pathname.startsWith('/settings')
-        ? '设置'
+      : location.pathname.startsWith('/hiring')
+        ? '求职模式'
+        : location.pathname.startsWith('/settings')
+          ? '设置'
         : location.pathname.startsWith('/kb')
           ? '知识库'
           : location.pathname.startsWith('/assets')
@@ -225,6 +230,7 @@ export function Shell() {
             <Route path="/chat" element={<ChatView />} />
             <Route path="/friends" element={<FriendsView />} />
             <Route path="/settings" element={<SettingsView />} />
+            <Route path="/hiring" element={<HiringView />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
