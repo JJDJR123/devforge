@@ -60,3 +60,6 @@ jobs:
             echo "SERVER_HEALTH_FAILED"
             exit 1
           fi
+
+      - name: Resume mode smoke test
+        run: node tools/resume-smoke.mjs

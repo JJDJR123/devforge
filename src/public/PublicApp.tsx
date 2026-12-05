@@ -155,6 +155,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
     );
   }
 
+  const homePath = data.resumeEnabled ? '/library' : '/';
   const title = location.pathname.startsWith('/planning')
     ? '策划工作台'
     : location.pathname.startsWith('/module/')
@@ -174,7 +175,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
                 : '总览';
 
   const topNav = member ? [
-    { label: '公开首页', path: '/', icon: Globe2 },
+    { label: '公开首页', path: homePath, icon: Globe2 },
     { label: '策划工作台', path: '/planning', icon: ClipboardList },
     { label: '成员知识库', path: '/kb', icon: BookOpen },
     ...(FEATURES.memberAssets ? [{ label: '成员素材库', path: '/assets', icon: Images }] : []),
@@ -182,7 +183,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
     { label: '信箱', path: '/mailbox', icon: Inbox },
     { label: '好友', path: '/friends', icon: UserRound },
   ] : [
-    { label: '公开首页', path: '/', icon: Globe2 },
+    { label: '公开首页', path: homePath, icon: Globe2 },
     { label: '策划工作台', path: '/planning', icon: ClipboardList },
     ...(data.site.visibility?.knowledge !== false ? [{ label: '公开知识库', path: '/kb', icon: Lock, locked: false }] : []),
     ...(data.site.visibility?.mailbox !== false ? [{ label: '站内信箱', path: '/mailbox', icon: Lock, locked: true }] : []),
@@ -190,8 +191,8 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
     ...(data.site.visibility?.friends ? [{ label: '好友与私信', path: '/friends', icon: Lock, locked: true }] : []),
   ];
 
-  const isTopActive = (path: string) => path === '/'
-    ? location.pathname === '/'
+  const isTopActive = (path: string) => path === '/' || path === '/library'
+    ? location.pathname === path
     : location.pathname.startsWith(path);
 
   function toggleExpanded(key: string) {
@@ -315,13 +316,17 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
               path="/"
               element={<MemberHome data={data} onOpenSearch={() => setSearchOpen(true)} guest={!member} />}
             />
+            <Route
+              path="/library"
+              element={<MemberHome data={data} onOpenSearch={() => setSearchOpen(true)} guest={!member} />}
+            />
             <Route path="/planning" element={<PlanningWorkspace guest={!member} />} />
             <Route path="/planning/numeric" element={<NumericWorkbench guest={!member} />} />
             <Route path="/module/:moduleId" element={<PublicModule data={data} />} />
             <Route path="/page/:pageId" element={<PublicPage data={data} />} />
             {member ? <Route path="/kb" element={<MemberKbView />} /> : null}
             {member && FEATURES.memberAssets ? <Route path="/assets" element={<MemberAssetsView />} /> : null}
-            {member && !FEATURES.memberAssets ? <Route path="/assets" element={<Navigate to="/" replace />} /> : null}
+            {member && !FEATURES.memberAssets ? <Route path="/assets" element={<Navigate to={homePath} replace />} /> : null}
             {member ? <Route path="/chat" element={<ChatView member />} /> : null}
             {member ? <Route path="/mailbox" element={<MailboxView />} /> : null}
             {member ? <Route path="/friends" element={<FriendsView member />} /> : null}
@@ -329,8 +334,8 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
             {!member && data.site.visibility?.chat ? <Route path="/chat" element={<GuestPreview feature="chat" />} /> : null}
             {!member && data.site.visibility?.mailbox !== false ? <Route path="/mailbox" element={<GuestPreview feature="mailbox" />} /> : null}
             {!member && data.site.visibility?.friends ? <Route path="/friends" element={<GuestPreview feature="friends" />} /> : null}
-            <Route path="/settings" element={<Navigate to="/" replace />} />
-            <Route path="*" element={<PublicMissing />} />
+            <Route path="/settings" element={<Navigate to={homePath} replace />} />
+            <Route path="*" element={<PublicMissing homePath={homePath} />} />
           </Routes>
           <footer className="public-global-foot">
             <span>{data.site.name} · {member ? '成员空间' : '公开学习舱'}</span>
@@ -525,14 +530,14 @@ function PublicSidebar({
   );
 }
 
-function PublicMissing() {
+function PublicMissing({ homePath }: { homePath: string }) {
   const navigate = useNavigate();
   return (
     <div className="page-missing public-missing">
       <div className="page-missing-icon"><Globe2 size={26} /></div>
       <h1>这个页面不存在</h1>
       <p>链接可能不完整，或者内容还没有公开。</p>
-      <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>回到公开首页</button>
+      <button type="button" className="btn btn-primary" onClick={() => navigate(homePath)}>回到公开首页</button>
     </div>
   );
 }
