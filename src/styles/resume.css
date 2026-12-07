@@ -21,7 +21,12 @@
 }
 
 .resume-site {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
   background: var(--paper);
   background-image: url("/paper-grain.svg");
   background-size: 180px 180px;
@@ -337,6 +342,10 @@
 
 .resume-error h1 { font-size: 1.6em; }
 
+.app-view:has(.hiring-page) {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
 .hiring-page { padding: 8px 8px 48px; max-width: 980px; }
 .hiring-page h1 { font-size: 1.7em; margin: 0 0 6px; }
 .hiring-lead { color: var(--ink-soft); margin: 0 0 22px; }
