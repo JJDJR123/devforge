@@ -113,6 +113,9 @@ import {
   getPage,
   getPageBreadcrumb,
   getPageLinks,
+  getGameSave,
+  upsertGameSave,
+  deleteGameSave,
   getPublicBootstrap,
   getPublicPage,
   getPublicPageBreadcrumb,
@@ -159,6 +162,7 @@ import {
   setSetting,
   updateModule,
   updatePageContent,
+  updateSiteDecoration,
   updatePageMeta,
   updatePassword,
   updateSiteSettings,
@@ -171,6 +175,7 @@ import {
   isResumePublished,
   publicResumeCoverUrls,
   resumeCoverRefs,
+  publishResume,
   updateResumeSettings,
 } from './resume.js';
 import { installGameArchive, removeGameArchive, resolveGameFile } from './game-archive.js';
@@ -237,6 +242,12 @@ const stripBlocks = (page) => {
   const { blocks, ...meta } = page;
   return meta;
 };
+
+const publicPageDecoration = (decoration) => (
+  decoration && typeof decoration === 'object'
+    ? { ...decoration, src: String(decoration.src || '').replaceAll('/api/assets/', '/api/public/assets/') }
+    : null
+);
 
 const publicAssetBlocks = (blocks) => {
   try {
@@ -929,6 +940,44 @@ app.get('/api/bootstrap', { preHandler: requireAuth }, async (req) => ({
 /* public read-only API                                                */
 /* ------------------------------------------------------------------ */
 
+const GAME_SAVE_LIMIT = 200 * 1024;
+const GAME_ID = 'rpg';
+
+function validRpgSave(state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return false;
+  if (state.version !== 3) return false;
+  if (!['warrior', 'mage', 'tank'].includes(state.classId)) return false;
+  if (!Number.isInteger(state.stage) || state.stage < 1 || state.stage > 7) return false;
+  if (!Number.isInteger(state.wave) || state.wave < 1 || state.wave > 3) return false;
+  if (!Array.isArray(state.bag) || state.bag.length > 10) return false;
+  if (!state.equipped || typeof state.equipped !== 'object') return false;
+  if (!['map', 'brief', 'loot', 'between', 'rest', 'defeat', 'victory'].includes(state.status)) return false;
+  return true;
+}
+
+app.get('/api/games/rpg/save', { preHandler: requireUser }, async (req) => ({
+  save: getGameSave(req.user.id, GAME_ID),
+}));
+
+app.put('/api/games/rpg/save', { preHandler: requireUser }, async (req, reply) => {
+  const body = req.body || {};
+  const state = body.state;
+  if (!validRpgSave(state)) return fail(reply, 400, 'INVALID_GAME_SAVE', '游戏存档格式不正确。');
+  if (JSON.stringify(state).length > GAME_SAVE_LIMIT) return fail(reply, 413, 'GAME_SAVE_TOO_LARGE', '游戏存档过大。');
+  const revision = Number.isInteger(body.revision) ? body.revision : 0;
+  const result = upsertGameSave({ userId: req.user.id, gameId: GAME_ID, state, revision });
+  if (result.conflict) {
+    reply.code(409);
+    return { error: 'SAVE_CONFLICT', message: '存档已被另一个页面更新。', save: result.save };
+  }
+  return { save: result.save };
+});
+
+app.delete('/api/games/rpg/save', { preHandler: requireUser }, async (req) => ({
+  ok: true,
+  deleted: deleteGameSave(req.user.id, GAME_ID),
+}));
+
 app.get('/api/public/bootstrap', async () => ({
   ...getPublicBootstrap(),
   resumePublished: isResumePublished(),
@@ -939,7 +988,7 @@ app.get('/api/public/pages/:id', async (req, reply) => {
   const page = getPublicPage(req.params.id);
   if (!page) return fail(reply, 404, 'NOT_FOUND', '页面不存在或未公开。');
   return {
-    page: { ...page, blocks: publicAssetBlocks(page.blocks) },
+    page: { ...page, decoration: publicPageDecoration(page.decoration), blocks: publicAssetBlocks(page.blocks) },
     breadcrumb: getPublicPageBreadcrumb(page.id),
   };
 });
@@ -965,32 +1014,48 @@ app.get('/api/public/kb', async (req) => ({
 
 app.get('/api/public/projects', async () => ({ projects: listProjects({ publicOnly: true }) }));
 
-function resumeRequestIsAdmin(req) {
-  return resolveSession(req)?.user?.role === 'admin';
-}
-
-app.get('/api/public/resume', async (req) => {
-  if (!isResumePublished() && !resumeRequestIsAdmin(req)) return { published: false };
+app.get('/api/public/resume', async (_req, reply) => {
+  reply.header('Cache-Control', 'no-store');
   return getPublicResume();
 });
 
 app.get('/api/public/resume/:source/:id', async (req, reply) => {
-  if (!isResumePublished() && !resumeRequestIsAdmin(req)) {
-    return fail(reply, 404, 'NOT_FOUND', '页面不存在。');
-  }
+  reply.header('Cache-Control', 'no-store');
   const card = getPublicResumeCard(req.params.source, req.params.id);
   if (!card) return fail(reply, 404, 'NOT_FOUND', '这篇作品不在简历页上，或尚未公开。');
   return card;
 });
 
-app.get('/api/admin/resume', { preHandler: requireAuth }, async () => getResumeAdmin());
+app.get('/api/admin/resume', { preHandler: requireAuth }, async (_req, reply) => {
+  reply.header('Cache-Control', 'private, no-store');
+  return getResumeAdmin();
+});
+
+app.get('/api/admin/resume/preview', { preHandler: requireAuth }, async (_req, reply) => {
+  reply.header('Cache-Control', 'private, no-store');
+  return getPublicResume(true);
+});
+
+app.get('/api/admin/resume/preview/:source/:id', { preHandler: requireAuth }, async (req, reply) => {
+  reply.header('Cache-Control', 'private, no-store');
+  return getPublicResumeCard(req.params.source, req.params.id, true) ?? fail(reply, 404, 'NOT_FOUND', '作品不存在或原内容尚未公开。');
+});
 
 app.put('/api/admin/resume', { preHandler: requireAuth }, async (req, reply) => {
   const body = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return fail(reply, 400, 'INVALID_BODY', '简历设置格式不正确。');
   }
-  updateResumeSettings(body);
+  if (!updateResumeSettings(body)) return fail(reply, 409, 'RESUME_CONFLICT', '草稿已在别处更新，请保留手头修改并重新加载。');
+  return getResumeAdmin();
+});
+
+app.post('/api/admin/resume/publication', { preHandler: requireAuth }, async (req, reply) => {
+  if (typeof req.body?.published !== 'boolean') return fail(reply, 400, 'INVALID_BODY', '请选择发布或关闭。');
+  const result = publishResume(req.body.revision, req.body.published);
+  if (result === 'conflict') return fail(reply, 409, 'RESUME_CONFLICT', '作品集已更新，请重新加载后台。');
+  if (result === 'private-reference') return fail(reply, 422, 'RESUME_SOURCE_PRIVATE', '代表作品含已删除或未公开的内容，请取消勾选或公开原内容。');
+  if (result === 'missing-cover') return fail(reply, 422, 'RESUME_COVER_MISSING', '作品集含已删除的封面素材，请替换封面后再发布。');
   return getResumeAdmin();
 });
 
@@ -1268,6 +1333,27 @@ app.patch('/api/pages/:id', { preHandler: requireAuth }, async (req, reply) => {
   return { page: stripBlocks(page) };
 });
 
+app.patch('/api/settings/decoration', { preHandler: requireAuth }, async (req, reply) => {
+  const body = req.body || {};
+  const clamp = (value, min, max, fallback) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+  };
+  const src = typeof body.src === 'string' ? body.src.trim().slice(0, 1000) : '';
+  const decoration = {
+    enabled: body.enabled === true,
+    src: src.startsWith('/') || /^https?:\/\//i.test(src) ? src : '',
+    top: Math.round(clamp(body.top, 0, 600, 16)),
+    width: Math.round(clamp(body.width, 120, 900, 600)),
+    right: Math.round(clamp(body.right, 0, 200, 0)),
+    opacity: Math.round(clamp(body.opacity, 0.1, 1, 0.54) * 100) / 100,
+    shadow: body.shadow !== false,
+    sway: body.sway !== false,
+  };
+  const saved = updateSiteDecoration(decoration);
+  return { decoration: saved };
+});
+
 app.patch('/api/pages/:id/lock', { preHandler: requireAuth }, async (req, reply) => {
   const existing = getPage(req.params.id);
   if (!existing) return fail(reply, 404, 'NOT_FOUND', '页面不存在。');
@@ -1386,7 +1472,8 @@ app.put('/api/settings/site', { preHandler: requireAuth }, async (req, reply) =>
   const visibility = body.visibility && typeof body.visibility === 'object' ? body.visibility : {};
   const sections = body.sections && typeof body.sections === 'object' ? body.sections : {};
   const pageCopy = body.pageCopy && typeof body.pageCopy === 'object' ? body.pageCopy : {};
-  const site = updateSiteSettings({ name, tagline, logoUrl, copy, visibility, sections, pageCopy });
+  const home = body.home && typeof body.home === 'object' ? body.home : {};
+  const site = updateSiteSettings({ name, tagline, logoUrl, copy, visibility, sections, pageCopy, home });
   return { site };
 });
 
@@ -1875,6 +1962,7 @@ function publicAssetIds() {
     if (id) ids.add(id);
   };
   addUrl(getSiteSettings().logoUrl);
+  addUrl(getSiteSettings().decoration?.src);
   for (const module of listPublicModules()) addUrl(module.iconUrl);
   for (const url of publicResumeCoverUrls()) addUrl(url);
   const publicPages = new Set(listPublicPageMeta().map((page) => page.id));
@@ -1901,18 +1989,19 @@ function collectAssetUsage() {
   };
 
   addUsage(assetIdFromUrl(getSiteSettings().logoUrl), 'site');
+  addUsage(assetIdFromUrl(getSiteSettings().decoration?.src), 'site');
   for (const ref of resumeCoverRefs()) {
     addUsage(assetIdFromUrl(ref.url), 'page', `简历 · ${ref.label}`);
   }
   for (const module of listModules()) {
     addUsage(assetIdFromUrl(module.iconUrl), 'module', module.title);
   }
-  const pageRows = db.prepare('SELECT id, title, blocks FROM pages').all();
+  const pageRows = db.prepare('SELECT id, title, blocks, decoration FROM pages').all();
   const assetPattern = /\/api\/(?:public\/)?assets\/([0-9a-f-]{36})/gi;
   for (const row of pageRows) {
     let blocks = [];
     try { blocks = JSON.parse(row.blocks || '[]'); } catch { blocks = []; }
-    const raw = JSON.stringify(blocks);
+    const raw = JSON.stringify(blocks) + String(row.decoration || '');
     for (const match of raw.matchAll(assetPattern)) {
       addUsage(match[1], 'page', row.title);
     }
@@ -2003,7 +2092,7 @@ function sendAsset(req, reply, publicCache = false) {
   reply.header('Content-Length', asset.size);
   reply.header(
     'Cache-Control',
-    publicCache ? 'public, max-age=86400' : 'private, max-age=31536000, immutable',
+    publicCache ? 'public, max-age=86400' : req.query?.resumePreview ? 'private, no-store' : 'private, max-age=31536000, immutable',
   );
   reply.header(
     'Content-Disposition',

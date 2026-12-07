@@ -13,6 +13,7 @@
     "start": "node server/index.js",
     "preview": "vite preview",
     "test:e2e": "node tools/e2e.mjs",
+    "test:rpg": "node --experimental-strip-types src/planning/rpg/rules.test.ts",
     "test:resume": "node tools/resume-smoke.mjs",
     "backup": "node server/backup.js",
     "reset-password": "node server/reset-password.js",
@@ -22,6 +23,7 @@
     "@fastify/cookie": "^11.1.5",
     "@fastify/multipart": "^10.1.9",
     "@fastify/static": "^10.1.11",
+    "exceljs": "4.4.0",
     "fastify": "^5.12.8",
     "hyperformula": "^3.5.0",
     "xlsx": "^0.18.5"

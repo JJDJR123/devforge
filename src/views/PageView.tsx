@@ -10,6 +10,7 @@ import {
   Download,
   FilePlus2,
   FileUp,
+  Flower2,
   Link2,
   Loader2,
   Lock,
@@ -26,6 +27,8 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { DropdownMenu } from '../components/DropdownMenu';
 import { EmojiPicker } from '../components/EmojiPicker';
 import { BlockEditor, type SaveStatus } from '../components/BlockEditor';
+import { PageDecoration } from '../components/PageDecoration';
+import { PageDecorationDialog } from '../components/PageDecorationDialog';
 import { TypographyDialog } from '../components/TypographyDialog';
 import { WikiPreview } from '../components/WikiPreview';
 import { markdownToBlocks } from '../markdown';
@@ -65,6 +68,7 @@ export function PageView() {
   const [importing, setImporting] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
   const [typographyOpen, setTypographyOpen] = useState(false);
+  const [decorationOpen, setDecorationOpen] = useState(false);
   const [typographyUndo, setTypographyUndo] = useState<BlockRecord[] | null>(null);
   const importMode = useRef<'replace' | 'child'>('child');
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -524,6 +528,7 @@ export function PageView() {
 
   return (
     <article className="page-view">
+      <PageDecoration decoration={data?.site.decoration} />
       <div className="page-crumb">
         {breadcrumbModules.map((item) => (
           <span key={item.id} className="page-crumb-parent">
@@ -614,28 +619,6 @@ export function PageView() {
             {page.locked ? <Lock size={13} /> : <LockOpen size={13} />}
             {page.locked ? '已锁定' : '未锁定'}
           </button>
-          <DropdownMenu
-            trigger={(
-              <button type="button" className="btn btn-ghost btn-sm page-import" aria-label="导入 Markdown">
-                <FileUp size={15} /> 导入
-              </button>
-            )}
-            items={[
-              { label: importing ? '正在导入…' : '导入 Markdown（覆盖本页）', icon: FileUp, danger: true, onSelect: () => { if (!importing) { importMode.current = 'replace'; importInputRef.current?.click(); } } },
-              { label: importing ? '正在导入…' : '导入 Markdown（新建子页面）', icon: FileUp, onSelect: () => { if (!importing) { importMode.current = 'child'; importInputRef.current?.click(); } } },
-            ]}
-          />
-          <DropdownMenu
-            trigger={(
-              <button type="button" className="btn btn-ghost btn-sm page-add-child">
-                <FilePlus2 size={15} /> 新建页面
-              </button>
-            )}
-            items={[
-              { label: '同级页面（当前层级）', icon: FilePlus2, onSelect: () => { void addSiblingPage(); } },
-              { label: '子页面（缩进一层）', icon: FilePlus2, onSelect: () => { void addSubpage(); } },
-            ]}
-          />
           <input
             ref={importInputRef}
             type="file"
@@ -655,6 +638,8 @@ export function PageView() {
             items={[
               { label: importing ? '正在导入…' : '导入 Markdown（覆盖本页）', icon: FileUp, danger: true, onSelect: () => { if (!importing) { importMode.current = 'replace'; importInputRef.current?.click(); } } },
               { label: importing ? '正在导入…' : '导入 Markdown（新建子页面）', icon: FileUp, onSelect: () => { if (!importing) { importMode.current = 'child'; importInputRef.current?.click(); } } },
+              { label: '页面装饰', icon: Flower2, onSelect: () => setDecorationOpen(true) },
+              { label: '', separator: true, onSelect: () => undefined },
               { label: '导出 Markdown', icon: Download, onSelect: exportMarkdown },
               { label: '复制页面链接', icon: Copy, onSelect: () => { void copyLink(); } },
               { label: '新建同级页面', icon: FilePlus2, onSelect: () => { void addSiblingPage(); } },
@@ -672,6 +657,13 @@ export function PageView() {
           <button type="button" onClick={() => { void undoTypography(); }}>撤销本次排版</button>
         </div>
       ) : null}
+
+      <PageDecorationDialog
+        open={decorationOpen}
+        value={data?.site.decoration}
+        onClose={() => setDecorationOpen(false)}
+        onSaved={() => { void refresh(); }}
+      />
 
       <TypographyDialog
         open={typographyOpen}

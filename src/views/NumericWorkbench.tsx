@@ -9,15 +9,18 @@ import {
   RotateCcw,
   Upload,
 } from 'lucide-react';
+import type { HyperFormula } from 'hyperformula';
 import { useApp } from '../state/AppContext';
 import {
   createEngine,
   displayValue,
+  formattedValue,
   exportWorkbook,
   loadLocalWorkbook,
   parseWorkbook,
   saveLocalWorkbook,
   type LoadedWorkbook,
+  type WorkbookCellStyle,
   type WorkbookData,
   type WorkbookSheet,
 } from '../planning/numericWorkbook';
@@ -35,6 +38,58 @@ function columnLabel(index: number): string {
     value = Math.floor((value - 1) / 26);
   }
   return label;
+}
+
+function cellCss(style: WorkbookCellStyle | null | undefined, fillOverride?: string): React.CSSProperties | undefined {
+  if (!style && !fillOverride) return undefined;
+  const css: Record<string, string | number> = {};
+  if (!style) { css.backgroundColor = fillOverride as string; return css as React.CSSProperties; }
+  if (style.fontFamily) css.fontFamily = style.fontFamily;
+  if (style.fontSize) css.fontSize = Math.max(8, Math.min(28, style.fontSize)) + 'px';
+  if (style.bold) css.fontWeight = 600;
+  if (style.italic) css.fontStyle = 'italic';
+  if (style.underline) css.textDecoration = 'underline';
+  if (style.color) css.color = style.color;
+  const fill = fillOverride || style.fill;
+  if (fill) css.backgroundColor = fill;
+  if (style.align) css.textAlign = style.align;
+  if (style.vertical) css.verticalAlign = style.vertical;
+  if (style.wrap) css.whiteSpace = 'pre-wrap';
+  const border = style.borders;
+  const borderMap: Record<string, string> = { thin: '1px', hair: '1px', dotted: '1px', dashed: '1px', medium: '2px', thick: '3px', double: '3px' };
+  for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+    const value = border?.[side];
+    if (value) {
+      css['border' + side[0].toUpperCase() + side.slice(1)] = (borderMap[value.style] || '1px') + ' ' + (value.style === 'double' ? 'double' : value.style) + ' ' + value.color;
+    }
+  }
+  return css as React.CSSProperties;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const value = hex.replace('#', '');
+  return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
+}
+function mixColor(from: string, to: string, ratio: number): string {
+  const a = hexToRgb(from); const b = hexToRgb(to);
+  return '#' + a.map((value, index) => Math.round(value + (b[index] - value) * ratio).toString(16).padStart(2, '0')).join('');
+}
+function colorScaleFill(sheet: WorkbookSheet, engine: HyperFormula | null, sheetIndex: number, row: number, col: number): string | undefined {
+  const scale = sheet.colorScales?.find((item) => row >= item.s.r && row <= item.e.r && col >= item.s.c && col <= item.e.c);
+  if (!scale || !engine) return undefined;
+  const values: number[] = [];
+  for (let r = scale.s.r; r <= scale.e.r; r += 1) {
+    for (let c = scale.s.c; c <= scale.e.c; c += 1) {
+      const value = Number(engine.getCellValue({ sheet: sheetIndex, row: r, col: c }));
+      if (Number.isFinite(value)) values.push(value);
+    }
+  }
+  const value = Number(engine.getCellValue({ sheet: sheetIndex, row, col }));
+  if (!Number.isFinite(value) || values.length < 2) return undefined;
+  const min = Math.min(...values); const max = Math.max(...values);
+  if (max === min) return scale.colors[1];
+  const ratio = (value - min) / (max - min);
+  return ratio < 0.5 ? mixColor(scale.colors[0], scale.colors[1], ratio * 2) : mixColor(scale.colors[1], scale.colors[2], (ratio - 0.5) * 2);
 }
 
 function parseInput(value: string): string | number | boolean | null {
@@ -91,6 +146,19 @@ export function NumericWorkbench({ guest }: { guest: boolean }) {
 
   const sheet: WorkbookSheet | null = workbook?.sheets[activeSheet] || null;
   const engine = engineRef.current;
+  const columnCount = Math.min(Math.max(1, ...(sheet?.rows.map((row) => row.length) || [1]), sheet?.colWidths?.length || 0), MAX_RENDER_COLS);
+  const mergeStarts = new Map<string, { rowSpan: number; colSpan: number }>();
+  const mergedCells = new Set<string>();
+  const validationMap = new Map<string, string[]>();
+  for (const validation of sheet?.validations || []) validationMap.set(validation.r + ',' + validation.c, validation.values);
+  for (const merge of sheet?.merges || []) {
+    mergeStarts.set(merge.s.r + ',' + merge.s.c, { rowSpan: merge.e.r - merge.s.r + 1, colSpan: merge.e.c - merge.s.c + 1 });
+    for (let r = merge.s.r; r <= merge.e.r; r += 1) {
+      for (let c = merge.s.c; c <= merge.e.c; c += 1) {
+        if (r !== merge.s.r || c !== merge.s.c) mergedCells.add(r + ',' + c);
+      }
+    }
+  }
 
   const numericColumns = useMemo(() => {
     if (!sheet || !engine) return [] as number[];
@@ -174,9 +242,10 @@ export function NumericWorkbench({ guest }: { guest: boolean }) {
     setError('');
   }
 
-  function downloadScenario() {
+  async function downloadScenario() {
     if (!workbook) return;
-    exportWorkbook(workbook);
+    try { await exportWorkbook(workbook); }
+    catch (downloadError) { setError(downloadError instanceof Error ? downloadError.message : '导出失败'); }
   }
 
   function selectSheet(index: number) {
@@ -257,27 +326,41 @@ export function NumericWorkbench({ guest }: { guest: boolean }) {
           <div className="numeric-body">
             <div className="numeric-grid-wrap">
               <table className="numeric-grid">
+                <colgroup>
+                  <col style={{ width: 38 }} />
+                  {Array.from({ length: columnCount }, (_, col) => (
+                    <col key={col} style={{ width: sheet.colWidths?.[col] || 96 }} />
+                  ))}
+                </colgroup>
                 <thead>
-                  <tr>
+                  <tr style={{ height: sheet.rowHeights?.[0] || 28 }}>
                     <th className="numeric-corner" />
-                    {Array.from({ length: Math.min(Math.max(...sheet.rows.map((row) => row.length), 1), MAX_RENDER_COLS) }, (_, col) => (
+                    {Array.from({ length: columnCount }, (_, col) => (
                       <th key={col}>{columnLabel(col)}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {sheet.rows.slice(0, MAX_RENDER_ROWS).map((row, rowIndex) => (
-                    <tr key={rowIndex}>
+                    <tr key={rowIndex} style={{ height: sheet.rowHeights?.[rowIndex] || 28 }}>
                       <th className="numeric-row-number">{rowIndex + 1}</th>
-                      {Array.from({ length: Math.min(Math.max(...sheet.rows.map((item) => item.length), 1), MAX_RENDER_COLS) }, (_, col) => {
+                      {Array.from({ length: columnCount }, (_, col) => {
+                        const key = rowIndex + ',' + col;
+                        if (mergedCells.has(key)) return null;
+                        const span = mergeStarts.get(key);
                         const raw = row[col];
-                        const shown = engine ? displayValue(engine, activeSheet, rowIndex, col) : '';
+                        const style = sheet.styles?.[rowIndex]?.[col];
+                        const shown = engine ? formattedValue(engine, activeSheet, rowIndex, col, style?.numFmt) : '';
+                        const validation = validationMap.get(key);
+                        const listId = validation ? `numeric-list-${rowIndex}-${col}` : undefined;
                         return (
-                          <td key={col}>
+                          <td key={col} rowSpan={span?.rowSpan} colSpan={span?.colSpan} style={cellCss(style, colorScaleFill(sheet, engine, activeSheet, rowIndex, col))}>
                             <input
+                              list={listId}
                               key={`${activeSheet}:${rowIndex}:${col}:${revision}`}
                               className="numeric-cell-input"
                               defaultValue={shown}
+                              style={cellCss(style)}
                               title={shown !== String(raw ?? '') ? `原始内容：${String(raw ?? '')}` : undefined}
                               onFocus={(event) => {
                                 if (typeof raw === 'string' && raw.startsWith('=')) {
@@ -302,6 +385,7 @@ export function NumericWorkbench({ guest }: { guest: boolean }) {
                                 }
                               }}
                             />
+                            {validation ? <datalist id={listId}>{validation.map((value) => <option key={value} value={value} />)}</datalist> : null}
                           </td>
                         );
                       })}

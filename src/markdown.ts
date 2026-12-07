@@ -120,6 +120,33 @@ function splitTableRow(line: string): string[] {
   return value.split('|').map((cell) => cell.trim());
 }
 
+function modelBlock(lines: string[], start: number): { block: ImportedBlock; next: number } | null {
+  const first = lines[start].trim();
+  if (!first.startsWith(':::model')) return null;
+  let next = start + 1;
+  let body = first.slice(':::model'.length).trim();
+  if (body.endsWith(':::')) {
+    body = body.slice(0, -3).trim();
+  } else {
+    const parts: string[] = [];
+    while (next < lines.length && lines[next].trim() !== ':::') {
+      parts.push(lines[next]);
+      next += 1;
+    }
+    if (next < lines.length) next += 1;
+    body = parts.join('\n');
+  }
+  const props: Record<string, string> = {};
+  for (const match of body.matchAll(/([a-zA-Z]+)\s*:\s*(\S+)/g)) props[match[1]] = match[2].trim();
+  if (body.includes('\n')) {
+    for (const line of body.split('\n')) {
+      const match = line.trim().match(/^([a-zA-Z]+)\s*:\s*(.*)$/);
+      if (match) props[match[1]] = match[2].trim();
+    }
+  }
+  return { block: block('model', { file: props.file || '', sheet: props.sheet || '', range: props.range || '', params: props.params || '' }), next };
+}
+
 function tableBlock(lines: string[], start: number): { block: ImportedBlock; next: number } | null {
   const header = splitTableRow(lines[start]);
   const rows: Inline[][][] = [header.map((cell) => parseInlineMarkdown(cell))];
@@ -165,6 +192,17 @@ export function markdownToBlocks(markdown: string, fallbackTitle = '导入的笔
 
   while (index < lines.length) {
     const line = lines[index];
+
+    // model directive: :::model file: ... :::
+    if (line.trim().startsWith(':::model')) {
+      const model = modelBlock(lines, index);
+      if (model) {
+        listStack = [];
+        blocks.push(model.block);
+        index = model.next;
+        continue;
+      }
+    }
 
     if (!line.trim()) {
       listStack = [];
@@ -279,7 +317,7 @@ export function markdownToBlocks(markdown: string, fallbackTitle = '导入的笔
     index += 1;
     while (index < lines.length) {
       const next = lines[index];
-      if (!next.trim() || isFence(next) || isHeading(next) || isDivider(next) || isQuote(next) || isListItem(next) || imageBlock(next) || isTableStart(lines, index)) {
+      if (!next.trim() || isFence(next) || isHeading(next) || isDivider(next) || isQuote(next) || isListItem(next) || imageBlock(next) || isTableStart(lines, index) || next.trim().startsWith(':::model')) {
         break;
       }
       paragraph.push(next.trim());

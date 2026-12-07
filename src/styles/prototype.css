@@ -1,0 +1,85 @@
+.prototype-workspace {
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  padding: 34px clamp(16px, 4vw, 44px) 72px;
+}
+.prototype-hero {
+  margin-bottom: 34px;
+  padding-bottom: 26px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+.prototype-hero .eyebrow { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+.prototype-hero h1 {
+  margin: 12px 0 10px;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: clamp(38px, 5vw, 64px);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -.04em;
+}
+.prototype-hero h1 em { color: var(--accent); font-style: normal; }
+.prototype-hero p { max-width: 680px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.8; }
+.prototype-hero-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px; color: var(--faint); font-family: var(--font-mono); font-size: 8px; }
+.prototype-hero-meta span { display: inline-flex; align-items: center; gap: 4px; }
+
+.prototype-section { margin-top: 30px; }
+.prototype-section-head {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.prototype-section-head > span { color: var(--accent); font-family: var(--font-mono); font-size: 8px; letter-spacing: .08em; }
+.prototype-section-head h2 { margin: 0; color: var(--text); font-family: var(--font-display); font-size: 25px; font-weight: 500; }
+.prototype-section-head p { margin: 0; color: var(--faint); font-size: 9px; }
+.prototype-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.prototype-card {
+  position: relative;
+  display: flex;
+  min-height: 230px;
+  flex-direction: column;
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  transition: border-color .2s ease, transform .2s ease, background .2s ease;
+}
+.prototype-card.is-playable { border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+.prototype-card.is-playable:hover { border-color: color-mix(in srgb, var(--accent) 58%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); transform: translateY(-2px); }
+.prototype-card-head { display: flex; align-items: center; gap: 8px; }
+.prototype-icon { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--accent); }
+.prototype-kind { color: var(--faint); font-family: var(--font-mono); font-size: 7px; letter-spacing: .08em; }
+.prototype-card-head em { margin-left: auto; color: var(--faint); font-family: var(--font-mono); font-size: 7px; font-style: normal; }
+.prototype-card.is-playable .prototype-card-head em { color: var(--accent); }
+.prototype-card h2 { margin: 18px 0 6px; color: var(--text); font-family: var(--font-display); font-size: 21px; font-weight: 500; }
+.prototype-card p { margin: 0; color: var(--muted); font-size: 9px; line-height: 1.7; }
+.prototype-card-meta { margin-top: 10px; color: var(--faint); font-family: var(--font-mono); font-size: 8px; }
+.prototype-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 16px; }
+.prototype-card-foot > span { color: var(--faint); font-size: 8px; }
+.prototype-card-foot button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--accent); font-size: 9px; cursor: pointer; }
+.prototype-card-foot button:hover { text-decoration: underline; }
+.prototype-disabled { color: var(--faint); font-family: var(--font-mono); font-size: 8px; }
+
+.prototype-note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 34px;
+  padding: 16px 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+}
+.prototype-note span { color: var(--accent); font-family: var(--font-mono); font-size: 7px; letter-spacing: .08em; }
+.prototype-note h2 { margin: 5px 0 0; color: var(--text-soft); font-family: var(--font-display); font-size: 18px; font-weight: 500; }
+.prototype-note p { max-width: 500px; margin: 0; color: var(--muted); font-size: 9px; line-height: 1.7; }
+
+@media (max-width: 760px) {
+  .prototype-workspace { padding: 20px 14px 56px; }
+  .prototype-section-head { grid-template-columns: 1fr; gap: 3px; }
+  .prototype-grid { grid-template-columns: 1fr; }
+  .prototype-note { display: block; }
+  .prototype-note p { margin-top: 8px; }
+}

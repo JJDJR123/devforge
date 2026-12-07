@@ -253,6 +253,39 @@ export type PageCopy = {
   description: string;
 };
 
+export type HomeModuleCopy = {
+  title?: string;
+  description?: string;
+  visible?: boolean;
+};
+
+export type HomeFeaturedLink = {
+  id: string;
+  title: string;
+  description: string;
+  href: string;
+  icon: string;
+  badge: string;
+  visible: boolean;
+};
+
+export type HomeSettings = {
+  featurePageIds: string[];
+  featuredLinks: HomeFeaturedLink[];
+  featuredModuleIds: string[];
+  moduleCopy: Record<string, HomeModuleCopy>;
+  backgroundUrl: string;
+  backgroundCrop: {
+    x: number;
+    y: number;
+    zoom: number;
+  };
+  moduleSpeed: number;
+  modulesTitle: string;
+  backgroundOpacity: number;
+  backgroundOverlay: number;
+};
+
 export type SiteSettings = {
   name: string;
   tagline: string;
@@ -261,6 +294,8 @@ export type SiteSettings = {
   visibility: SiteVisibility;
   sections: SiteSections;
   pageCopy: Record<PageCopyKey, PageCopy>;
+  decoration: PageDecoration;
+  home: HomeSettings;
 };
 
 export type Module = {
@@ -276,6 +311,23 @@ export type Module = {
   updatedAt: string;
 };
 
+export type RpgGameSave = {
+  state: unknown;
+  revision: number;
+  updatedAt: string;
+};
+
+export type PageDecoration = {
+  enabled: boolean;
+  src: string;
+  top: number;
+  width: number;
+  right: number;
+  opacity: number;
+  shadow: boolean;
+  sway: boolean;
+};
+
 export type PageMeta = {
   id: string;
   moduleId: string;
@@ -287,6 +339,7 @@ export type PageMeta = {
   todoTotal: number;
   todoDone: number;
   locked: boolean;
+  decoration?: PageDecoration | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -386,6 +439,15 @@ export type ResumeProfile = {
   role: string;
   tagline: string;
   bio: string;
+  achievement: string;
+  heroCover: string;
+};
+
+export type ResumeSection = {
+  id: 'works' | 'prototypes' | 'experience' | 'library';
+  title: string;
+  order: number;
+  enabled: boolean;
 };
 
 export type ResumeCard = {
@@ -399,6 +461,8 @@ export type ResumeCard = {
   glyph: string;
   tone: string;
   order: number;
+  section: 'works' | 'prototypes';
+  entryUrl: string;
 };
 
 export type ResumePublic = {
@@ -406,6 +470,8 @@ export type ResumePublic = {
   profile?: ResumeProfile;
   facts?: ResumeFact[];
   cards?: ResumeCard[];
+  sections?: ResumeSection[];
+  libraryIntro?: string;
 };
 
 export type ResumeDetail = ResumeCard & {
@@ -422,6 +488,9 @@ export type ResumePick = {
   id: string;
   enabled: boolean;
   order: number;
+  title: string;
+  blurb: string;
+  coverUrl: string;
 };
 
 export type ResumeCustom = {
@@ -438,6 +507,11 @@ export type ResumeCustom = {
 
 export type ResumeSettings = ResumeProfile & {
   published: boolean;
+  revision: number;
+  publishedAt: string | null;
+  sections: ResumeSection[];
+  facts: ResumeFact[];
+  libraryIntro: string;
   picks: ResumePick[];
   customs: ResumeCustom[];
 };

@@ -14,6 +14,8 @@ import type {
   Breadcrumb,
   MemberAsset,
   MemberKbDoc,
+  PageDecoration,
+  RpgGameSave,
   ProjectItem,
   ChatMessage,
   Suggestion,
@@ -320,15 +322,18 @@ export const api = {
 
   publicBootstrap: () => request<PublicBootstrap>('/api/public/bootstrap'),
 
-  publicResume: () => request<ResumePublic>('/api/public/resume'),
+  publicResume: (preview = false) => request<ResumePublic>(preview ? '/api/admin/resume/preview' : '/api/public/resume'),
 
-  publicResumeCard: (source: string, id: string) =>
-    request<ResumeDetail>(`/api/public/resume/${encodeURIComponent(source)}/${encodeURIComponent(id)}`),
+  publicResumeCard: (source: string, id: string, preview = false) =>
+    request<ResumeDetail>(`${preview ? '/api/admin/resume/preview' : '/api/public/resume'}/${encodeURIComponent(source)}/${encodeURIComponent(id)}`),
 
   adminResume: () => request<ResumeAdmin>('/api/admin/resume'),
 
-  saveResume: (input: Pick<ResumeSettings, 'published' | 'name' | 'role' | 'tagline' | 'bio' | 'picks' | 'customs'>) =>
+  saveResume: (input: ResumeSettings) =>
     request<ResumeAdmin>('/api/admin/resume', { method: 'PUT', body: input }),
+
+  publishResume: (revision: number, published: boolean) =>
+    request<ResumeAdmin>('/api/admin/resume/publication', { method: 'POST', body: { revision, published } }),
 
   publicPage: (id: string) =>
     request<{ page: Page; breadcrumb: Breadcrumb }>(`/api/public/pages/${encodeURIComponent(id)}`),
@@ -365,6 +370,22 @@ export const api = {
         body: { blocks, searchText },
       },
     ),
+
+  updateSiteDecoration: (decoration: PageDecoration) =>
+    request<{ decoration: PageDecoration }>('/api/settings/decoration', {
+      method: 'PATCH',
+      body: decoration,
+    }),
+
+  getGameSave: () => request<{ save: RpgGameSave | null }>('/api/games/rpg/save'),
+
+  saveGame: (state: unknown, revision: number) =>
+    request<{ save: RpgGameSave }>('/api/games/rpg/save', {
+      method: 'PUT',
+      body: { state, revision },
+    }),
+
+  deleteGameSave: () => request<{ ok: true }>('/api/games/rpg/save', { method: 'DELETE' }),
 
   setPageLock: (id: string, locked: boolean) =>
     request<{ page: PageMeta }>(`/api/pages/${encodeURIComponent(id)}/lock`, {

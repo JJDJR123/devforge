@@ -512,6 +512,29 @@ function migrate() {
     db.exec('PRAGMA user_version = 25;');
   }
 
+  if (version < 26) {
+    const columns = db.prepare('PRAGMA table_info(pages)').all().map((column) => column.name);
+    if (!columns.includes('decoration')) {
+      db.exec("ALTER TABLE pages ADD COLUMN decoration TEXT NOT NULL DEFAULT '{}'");
+    }
+    db.exec('PRAGMA user_version = 26;');
+  }
+
+  if (version < 27) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS game_saves (
+        user_id TEXT NOT NULL,
+        game_id TEXT NOT NULL,
+        state TEXT NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, game_id)
+      );
+    `);
+    db.exec('PRAGMA user_version = 27;');
+  }
+
   const stamp = now();
   db.prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
     .run('theme', JSON.stringify(DEFAULT_THEME), stamp);
@@ -583,6 +606,38 @@ export function updatePassword(userId, passwordHash) {
 export function updateUsername(userId, username) {
   db.prepare('UPDATE users SET username = ? WHERE id = ?').run(username, userId);
   return getUserById(userId);
+}
+
+export function getGameSave(userId, gameId) {
+  const row = db.prepare('SELECT state, revision, updated_at FROM game_saves WHERE user_id = ? AND game_id = ?').get(userId, gameId);
+  if (!row) return null;
+  try {
+    return { state: JSON.parse(row.state), revision: row.revision, updatedAt: row.updated_at };
+  } catch {
+    return null;
+  }
+}
+
+export function upsertGameSave({ userId, gameId, state, revision }) {
+  const current = getGameSave(userId, gameId);
+  if (current && Number(revision) !== current.revision) {
+    return { conflict: true, save: current };
+  }
+  const now = new Date().toISOString();
+  const nextRevision = (current?.revision || 0) + 1;
+  db.prepare(`
+    INSERT INTO game_saves (user_id, game_id, state, revision, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, game_id) DO UPDATE SET
+      state = excluded.state,
+      revision = excluded.revision,
+      updated_at = excluded.updated_at
+  `).run(userId, gameId, JSON.stringify(state), nextRevision, current ? now : now, now);
+  return { conflict: false, save: { state, revision: nextRevision, updatedAt: now } };
+}
+
+export function deleteGameSave(userId, gameId) {
+  return db.prepare('DELETE FROM game_saves WHERE user_id = ? AND game_id = ?').run(userId, gameId).changes;
 }
 
 export function createSession({ tokenHash, userId, expiresAt }) {
@@ -1058,6 +1113,16 @@ export function reorderModules(ids) {
 /* pages                                                               */
 /* ------------------------------------------------------------------ */
 
+const parsePageDecoration = (value) => {
+  if (!value) return null;
+  try {
+    const parsed = typeof value === 'string' ? JSON.parse(value) : value;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
 const pageMetaFromRow = (row) => row && ({
   id: row.id,
   moduleId: row.module_id,
@@ -1069,6 +1134,7 @@ const pageMetaFromRow = (row) => row && ({
   todoTotal: row.todo_total ?? 0,
   todoDone: row.todo_done ?? 0,
   locked: !!row.locked,
+  decoration: parsePageDecoration(row.decoration),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -1238,6 +1304,13 @@ export function updatePageContent(id, blocks, searchText) {
   `).run(JSON.stringify(safeBlocks), text, todo.total, todo.done, now(), id);
   rebuildPageLinks(id);
   return db.prepare('SELECT updated_at, todo_total, todo_done, locked FROM pages WHERE id = ?').get(id);
+}
+
+export function updatePageDecoration(id, decoration) {
+  const value = decoration && typeof decoration === 'object' ? decoration : {};
+  db.prepare('UPDATE pages SET decoration = ?, updated_at = ? WHERE id = ?')
+    .run(JSON.stringify(value), now(), id);
+  return getPage(id);
 }
 
 export function setPageLocked(id, locked) {
@@ -1653,6 +1726,47 @@ const DEFAULT_SITE = {
     projects: false,
   },
   pageCopy: DEFAULT_PAGE_COPY,
+  decoration: {
+    enabled: true,
+    src: '/docs/decor/plum.png',
+    top: 16,
+    width: 600,
+    right: 0,
+    opacity: 0.54,
+    shadow: true,
+    sway: true,
+  },
+  home: {
+    featurePageIds: [],
+    featuredModuleIds: [],
+    featuredLinks: [
+      {
+        id: 'rpg-model',
+        title: 'RPG 模型',
+        description: '策划 · 数值策划',
+        href: '/planning/models/rpg-text',
+        icon: '🧮',
+        badge: 'MODEL',
+        visible: true,
+      },
+      {
+        id: 'rpg-game',
+        title: 'RPG 回合制小游戏',
+        description: '策划 · 实现原型',
+        href: '/planning/games/rpg',
+        icon: '🎮',
+        badge: 'PLAY',
+        visible: true,
+      },
+    ],
+    moduleCopy: {},
+    backgroundUrl: '',
+    backgroundCrop: { x: 50, y: 50, zoom: 1 },
+    moduleSpeed: 42,
+    modulesTitle: '精选模块',
+    backgroundOpacity: 100,
+    backgroundOverlay: 28,
+  },
 };
 
 export function getSiteSettings() {
@@ -1681,7 +1795,26 @@ export function getSiteSettings() {
       ...(site.sections && typeof site.sections === 'object' ? site.sections : {}),
     },
     pageCopy,
+    decoration: {
+      ...DEFAULT_SITE.decoration,
+      ...(site.decoration && typeof site.decoration === 'object' ? site.decoration : {}),
+    },
+    home: {
+      ...DEFAULT_SITE.home,
+      ...(site.home && typeof site.home === 'object' ? site.home : {}),
+      backgroundCrop: {
+        ...DEFAULT_SITE.home.backgroundCrop,
+        ...(site.home?.backgroundCrop && typeof site.home.backgroundCrop === 'object' ? site.home.backgroundCrop : {}),
+      },
+      moduleCopy: site.home?.moduleCopy && typeof site.home.moduleCopy === 'object' ? site.home.moduleCopy : {},
+    },
   };
+}
+
+export function updateSiteDecoration(decoration) {
+  const stored = getSetting('site', {});
+  const site = stored && typeof stored === 'object' ? stored : {};
+  return setSetting('site', { ...site, decoration }).decoration;
 }
 
 export function updateSiteSettings(patch) {
@@ -1689,6 +1822,40 @@ export function updateSiteSettings(patch) {
   const copy = patch.copy && typeof patch.copy === 'object' ? patch.copy : {};
   const visibility = patch.visibility && typeof patch.visibility === 'object' ? patch.visibility : {};
   const sections = patch.sections && typeof patch.sections === 'object' ? patch.sections : {};
+  const homeInput = patch.home && typeof patch.home === 'object' ? patch.home : {};
+  const pageIds = Array.isArray(homeInput.featurePageIds)
+    ? [...new Set(homeInput.featurePageIds.map((id) => String(id)).filter(Boolean))].slice(0, 4)
+    : current.home.featurePageIds;
+  const moduleIds = Array.isArray(homeInput.featuredModuleIds)
+    ? [...new Set(homeInput.featuredModuleIds.map((id) => String(id)).filter(Boolean))].slice(0, 30)
+    : current.home.featuredModuleIds;
+  const featuredLinks = Array.isArray(homeInput.featuredLinks)
+    ? homeInput.featuredLinks
+      .filter((item) => item && typeof item === 'object')
+      .map((item) => ({
+        id: String(item.id || '').trim().slice(0, 60),
+        title: String(item.title || '').trim().slice(0, 40),
+        description: String(item.description || '').trim().slice(0, 120),
+        href: String(item.href || '').trim().slice(0, 300),
+        icon: String(item.icon || '🔗').trim().slice(0, 8),
+        badge: String(item.badge || 'LINK').trim().slice(0, 12),
+        visible: item.visible !== false,
+      }))
+      .filter((item) => item.id && item.title && (item.href.startsWith('/') || /^https?:\/\//.test(item.href)))
+      .slice(0, 8)
+    : current.home.featuredLinks;
+  const moduleCopy = {};
+  if (homeInput.moduleCopy && typeof homeInput.moduleCopy === 'object') {
+    for (const [id, value] of Object.entries(homeInput.moduleCopy)) {
+      if (!value || typeof value !== 'object') continue;
+      const item = value;
+      moduleCopy[id] = {
+        title: typeof item.title === 'string' ? item.title.trim().slice(0, 40) : undefined,
+        description: typeof item.description === 'string' ? item.description.trim().slice(0, 120) : undefined,
+        visible: typeof item.visible === 'boolean' ? item.visible : true,
+      };
+    }
+  }
   const pageCopy = {};
   for (const key of Object.keys(DEFAULT_PAGE_COPY)) {
     const next = patch.pageCopy?.[key] && typeof patch.pageCopy[key] === 'object' ? patch.pageCopy[key] : {};
@@ -1721,6 +1888,23 @@ export function updateSiteSettings(patch) {
       projects: typeof sections.projects === 'boolean' ? sections.projects : current.sections.projects,
     },
     pageCopy,
+    decoration: current.decoration,
+    home: {
+      featurePageIds: pageIds,
+      featuredModuleIds: moduleIds,
+      featuredLinks,
+      moduleCopy: Object.keys(moduleCopy).length ? moduleCopy : current.home.moduleCopy,
+      backgroundUrl: typeof homeInput.backgroundUrl === 'string' ? homeInput.backgroundUrl.trim().slice(0, 500) : current.home.backgroundUrl,
+      backgroundCrop: {
+        x: Number.isFinite(Number(homeInput.backgroundCrop?.x)) ? Math.max(0, Math.min(100, Number(homeInput.backgroundCrop.x))) : current.home.backgroundCrop.x,
+        y: Number.isFinite(Number(homeInput.backgroundCrop?.y)) ? Math.max(0, Math.min(100, Number(homeInput.backgroundCrop.y))) : current.home.backgroundCrop.y,
+        zoom: Number.isFinite(Number(homeInput.backgroundCrop?.zoom)) ? Math.max(1, Math.min(3, Number(homeInput.backgroundCrop.zoom))) : current.home.backgroundCrop.zoom,
+      },
+      moduleSpeed: Number.isFinite(Number(homeInput.moduleSpeed)) ? Math.max(8, Math.min(180, Number(homeInput.moduleSpeed))) : current.home.moduleSpeed,
+      modulesTitle: typeof homeInput.modulesTitle === 'string' ? homeInput.modulesTitle.trim().slice(0, 20) || '精选模块' : current.home.modulesTitle,
+      backgroundOpacity: Number.isFinite(Number(homeInput.backgroundOpacity)) ? Math.max(0, Math.min(100, Number(homeInput.backgroundOpacity))) : current.home.backgroundOpacity,
+      backgroundOverlay: Number.isFinite(Number(homeInput.backgroundOverlay)) ? Math.max(0, Math.min(100, Number(homeInput.backgroundOverlay))) : current.home.backgroundOverlay,
+    },
   };
   if (!next.name) next.name = DEFAULT_SITE.name;
   for (const key of Object.keys(DEFAULT_SITE.copy)) {
@@ -1819,6 +2003,18 @@ export function getPublicBootstrap() {
       logoUrl: site.logoUrl.startsWith('/api/assets/')
         ? site.logoUrl.replace('/api/assets/', '/api/public/assets/')
         : site.logoUrl,
+      decoration: {
+        ...site.decoration,
+        src: site.decoration?.src?.startsWith('/api/assets/')
+          ? site.decoration.src.replace('/api/assets/', '/api/public/assets/')
+          : site.decoration?.src || '',
+      },
+      home: {
+        ...site.home,
+        backgroundUrl: site.home?.backgroundUrl?.startsWith('/api/assets/')
+          ? site.home.backgroundUrl.replace('/api/assets/', '/api/public/assets/')
+          : site.home?.backgroundUrl || '',
+      },
     },
     theme: getTheme(),
     modules,

@@ -48,7 +48,7 @@ export default defineConfig({
         skipWaiting: true,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/assets/'),
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/assets/') && !url.searchParams.has('resumePreview'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'devforge-assets',

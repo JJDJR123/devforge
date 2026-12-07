@@ -101,6 +101,7 @@ export function App() {
   if (phase === 'error') return <BootError />;
   if (isWorksEntry) return <WorksPage />;
   if (isResumeEntry) return <ResumeSite />;
+  if (location.pathname.replace(/\/+$/, '') === '/hiring' && user?.role === 'admin' && phase === 'ready') return <Shell />;
   if (isApplyEntry) return <ApplyScreen />;
   if (phase === 'setup') {
     return <AuthScreen mode="setup" onLoginSuccess={() => rememberEntry('admin')} />;

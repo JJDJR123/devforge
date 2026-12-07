@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const PORT = 3217;
@@ -37,7 +38,7 @@ async function request(urlPath, { method = 'GET', body, cookie, form } = {}) {
 
 function startServer() {
   const child = spawn(process.execPath, ['server/index.js'], {
-    cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'),
+    cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
     env: {
       ...process.env,
       DATA_DIR,
@@ -98,6 +99,36 @@ function assertClosed(data, label) {
   assert(data.facts === undefined, `${label}: facts leaked`);
   for (const secret of ['杨浩源', '测试', '火柴人', '凯里学院', '前摇']) {
     assert(!text.includes(secret), `${label}: leaked ${secret}`);
+  }
+}
+
+async function checkBrowser(cookie) {
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch({ executablePath: process.env.DEVFORGE_BROWSER, headless: true });
+  try {
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await guest.goto(BASE);
+    await guest.waitForURL('**/resume');
+    await guest.getByRole('heading', { name: 'RPG 回合制小游戏' }).waitFor();
+    assert(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'mobile resume fits the viewport');
+    await guest.getByRole('link', { name: '大千图书馆', exact: true }).click();
+    await guest.waitForURL('**/library');
+    await guest.goto(BASE);
+    await guest.getByRole('link', { name: '立即试玩' }).click();
+    await guest.waitForURL('**/planning/games/rpg');
+    await guest.getByText('游客试玩 · 不保存', { exact: true }).first().waitFor();
+
+    const admin = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await admin.addCookies([{ name: 'df_session', value: cookie.slice('df_session='.length), url: BASE }]);
+    const preview = await admin.newPage();
+    await preview.goto(`${BASE}/resume?preview=1`);
+    await preview.getByText('仅管理员预览', { exact: true }).waitFor();
+    await preview.locator('#prototypes').getByRole('button', { name: '编辑此区块' }).click();
+    await preview.waitForURL('**/hiring#prototypes');
+    await preview.getByRole('heading', { name: 'RPG 试玩入口' }).waitFor();
+    console.log('resume browser smoke ok');
+  } finally {
+    await browser.close();
   }
 }
 
@@ -202,6 +233,8 @@ async function main() {
       cookie,
       body: {
         enabled: true,
+        published: true,
+        revision: 0,
         name: '杨浩源',
         role: '战斗策划',
         tagline: '关注手感、节奏与可读性',
@@ -245,7 +278,9 @@ async function main() {
     const bootstrap = await request('/api/public/bootstrap');
     assert(bootstrap.data.resumePublished === false, 'bootstrap stays closed');
 
-    const adminView = await request('/api/public/resume', { cookie });
+    const guestPreview = await request('/api/admin/resume/preview');
+    assert(guestPreview.status === 401, 'guest cannot read draft preview');
+    const adminView = await request('/api/admin/resume/preview', { cookie });
     assert(adminView.data.published === false, 'admin sees the closed flag');
     assert(adminView.data.profile.name === '杨浩源', 'admin can read the profile');
     const adminTitles = adminView.data.cards.map((card) => card.title);
@@ -255,7 +290,7 @@ async function main() {
     assert(adminNote.blurb.includes('前摇'), 'note blurb comes from the page');
     assert(adminNote.coverUrl.includes('/api/assets/11111111-1111-4111-8111-111111111111'), 'unpublished cover stays on the private asset path');
     assert(!adminNote.coverUrl.includes('/api/public/assets/'), 'unpublished cover is not public');
-    const adminDetail = await request(`/api/public/resume/page/${page.data.page.id}`, { cookie });
+    const adminDetail = await request(`/api/admin/resume/preview/page/${page.data.page.id}`, { cookie });
     assert(adminDetail.status === 200, `admin detail ${adminDetail.status}`);
     assert(adminDetail.data.blocks.some((block) => block.type === 'paragraph'), 'admin detail includes note blocks');
 
@@ -265,9 +300,8 @@ async function main() {
     await stopServer(server);
     const database = new DatabaseSync(path.join(DATA_DIR, 'devforge.db'));
     const stored = JSON.parse(database.prepare("SELECT value FROM settings WHERE key = 'resume'").get().value);
-    delete stored.published;
-    stored.enabled = true;
-    database.prepare('UPDATE settings SET value = ? WHERE key = ?').run(JSON.stringify(stored), 'resume');
+    const legacySetting = { ...stored.draft, enabled: true };
+    database.prepare('UPDATE settings SET value = ? WHERE key = ?').run(JSON.stringify(legacySetting), 'resume');
     database.close();
     server = startServer();
     await waitForHealth(server);
@@ -281,23 +315,28 @@ async function main() {
       body: { username: 'resumeadmin', password: 'resume-pass-1234' },
     });
     assert(login.status === 200, `relogin ${login.status}`);
-    const opened = await request('/api/admin/resume', {
-      method: 'PUT',
-      cookie: login.cookie,
+    const migrated = await request('/api/admin/resume', { cookie: login.cookie });
+    const rpg = migrated.data.settings.customs.find((card) => card.title === 'RPG 回合制小游戏');
+    assert(rpg, 'legacy migration offers RPG as a draft card');
+    const publish = (revision, value) => request('/api/admin/resume/publication', {
+      method: 'POST', cookie: login.cookie, body: { revision, published: value },
+    });
+    const blocked = await publish(migrated.data.settings.revision, true);
+    assert(blocked.status === 422, 'cannot publish a private reference');
+    const prepared = await request('/api/admin/resume', {
+      method: 'PUT', cookie: login.cookie,
       body: {
-        published: true,
-        name: '杨浩源',
-        role: '战斗策划',
-        tagline: '关注手感、节奏与可读性',
-        bio: '用作品说话：横版小品、射击手感练习，以及战斗手感笔记。',
-        picks: saved.data.settings.picks,
-        customs: saved.data.settings.customs,
+        revision: migrated.data.settings.revision,
+        picks: saved.data.settings.picks.filter((pick) => ![hiddenProject.data.project.id, secretPage.data.page.id].includes(pick.id)),
+        customs: [{ ...rpg, order: 5 }, ...saved.data.settings.customs],
       },
     });
+    assert(prepared.status === 200, 'prepare public draft');
+    const opened = await publish(prepared.data.settings.revision, true);
     assert(opened.status === 200 && opened.data.settings.published === true, 'admin can open the resume to guests');
     const published = await request('/api/public/resume');
     const titles = published.data.cards.map((card) => card.title);
-    assert(JSON.stringify(titles) === JSON.stringify(['测试自定义条目', '测试笔记', '测试项目甲', '测试作品集']), `guest order ${titles.join(' / ')}`);
+    assert(JSON.stringify(titles) === JSON.stringify(['测试自定义条目', '测试笔记', '测试项目甲', '测试作品集', 'RPG 回合制小游戏']), `guest order ${titles.join(' / ')}`);
     assert(published.data.profile.name === '杨浩源', 'guest can read the name once opened');
     assert(published.data.facts.some((fact) => fact.title.includes('凯里学院')), 'guest can read known facts once opened');
     const note = published.data.cards.find((card) => card.title === '测试笔记');
@@ -317,19 +356,24 @@ async function main() {
     const openStatus = await request('/api/auth/status');
     assert(openStatus.data.resumePublished === true, 'status reports the resume is open');
 
-    const closedAgain = await request('/api/admin/resume', {
-      method: 'PUT',
-      cookie: login.cookie,
-      body: {
-        published: false,
-        name: '杨浩源',
-        role: '战斗策划',
-        tagline: '关注手感、节奏与可读性',
-        bio: '用作品说话：横版小品、射击手感练习，以及战斗手感笔记。',
-        picks: saved.data.settings.picks,
-        customs: saved.data.settings.customs,
-      },
+    assert(published.data.cards.find((card) => card.id === rpg.id)?.entryUrl === '/planning/games/rpg', 'RPG card links to the playable route');
+    const updated = await request('/api/admin/resume', {
+      method: 'PUT', cookie: login.cookie,
+      body: { revision: opened.data.settings.revision, name: '草稿名字', published: false },
     });
+    assert(updated.status === 200 && updated.data.settings.published === true, 'draft save leaves the existing publication open');
+    const stale = await publish(opened.data.settings.revision, true);
+    assert(stale.status === 409, 'stale revision cannot publish');
+    const stillLive = await request('/api/public/resume', { cookie: login.cookie });
+    assert(stillLive.data.profile.name === '杨浩源', 'the public endpoint only returns the live version');
+    const updatedPreview = await request('/api/admin/resume/preview', { cookie: login.cookie });
+    assert(updatedPreview.data.profile.name === '草稿名字', 'admin preview reads the updated draft');
+    const republished = await publish(updated.data.settings.revision, true);
+    assert(republished.status === 200, 'updated draft can be published');
+    const newLive = await request('/api/public/resume');
+    assert(newLive.data.profile.name === '草稿名字', 'publish updates visitor content');
+    if (process.env.DEVFORGE_BROWSER) await checkBrowser(login.cookie);
+    const closedAgain = await publish(republished.data.settings.revision, false);
     assert(closedAgain.status === 200 && closedAgain.data.settings.published === false, 'admin can close the resume again');
     await stopServer(server);
     server = startServer();
@@ -342,7 +386,7 @@ async function main() {
       method: 'POST',
       body: { username: 'resumeadmin', password: 'resume-pass-1234' },
     });
-    const stillThere = await request('/api/public/resume', { cookie: loginAgain.cookie });
+    const stillThere = await request('/api/admin/resume/preview', { cookie: loginAgain.cookie });
     assert(stillThere.data.cards.some((card) => card.id === customId), 'admin preview survives restart');
     console.log('resume smoke ok');
   } finally {

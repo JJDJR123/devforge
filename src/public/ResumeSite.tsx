@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { PublicBlockEditor } from './PublicBlockEditor';
 import { useApp } from '../state/AppContext';
@@ -47,10 +47,9 @@ function usePaperResumeTheme() {
   }, []);
 }
 
-function returnToAdmin() {
+function returnToAdmin(section = '') {
   sessionStorage.setItem('devforge.entry', 'admin');
-  sessionStorage.removeItem('devforge.resumePreview');
-  window.location.assign('/hiring');
+  window.location.assign('/hiring' + (section ? '#' + section : ''));
 }
 
 function ResumeFrame({
@@ -64,16 +63,12 @@ function ResumeFrame({
   isolated: boolean;
   children: ReactNode;
 }) {
-  const { user } = useApp();
-  const showReturn = user?.role === 'admin'
-    && typeof sessionStorage !== 'undefined'
-    && sessionStorage.getItem('devforge.resumePreview') === '1';
   usePaperResumeTheme();
 
   return (
     <div className="resume-site">
       <header className="resume-topbar">
-        <Link className="resume-brand" to="/resume" title="简历概览">
+        <Link className="resume-brand" to={isolated ? "/resume?preview=1" : "/resume"} title="作品集">
           <span className="resume-mark">千</span>
           <span>{name || '杨浩源'}</span>
         </Link>
@@ -81,8 +76,8 @@ function ResumeFrame({
           {isolated ? <span className="resume-chip">仅管理员预览</span> : null}
           {role ? <span className="resume-chip">{role}</span> : null}
           <Link className="resume-btn primary" to="/library">大千图书馆</Link>
-          {showReturn ? (
-            <button type="button" className="resume-btn ghost" onClick={returnToAdmin}>返回后台</button>
+          {isolated ? (
+            <button type="button" className="resume-btn ghost" onClick={() => returnToAdmin()}>返回后台</button>
           ) : null}
         </div>
       </header>
@@ -108,71 +103,81 @@ function Cover({ card, large = false }: { card: Pick<ResumeCard, 'coverUrl' | 'g
   );
 }
 
-function ResumeOverview({ data }: { data: OpenResume }) {
+function EditSection({ id, preview }: { id: string; preview: boolean }) {
+  return preview ? <button className="resume-btn ghost" type="button" onClick={() => returnToAdmin(id)}>编辑此区块</button> : null;
+}
+
+function ResumeOverview({ data, preview }: { data: OpenResume; preview: boolean }) {
   useEffect(() => {
     const previous = document.title;
-    document.title = `${data.profile.name} · 个人简历`;
+    document.title = data.profile.name + ' · 作品集';
     return () => { document.title = previous; };
   }, [data.profile.name]);
 
   return (
     <main className="resume-wrap">
-      <section>
-        <p className="resume-kicker">个人简历 · /resume</p>
-        <h1>{data.profile.name}</h1>
-        <p className="resume-role">{[data.profile.role, data.profile.tagline].filter(Boolean).join(' · ')}</p>
-        {data.profile.bio ? <p className="resume-bio">{data.profile.bio}</p> : null}
+      <section className="resume-hero" id="hero">
+        <div>
+          <h1>{data.profile.name}{data.profile.role ? <span>{data.profile.role}</span> : null}</h1>
+          {data.profile.tagline ? <p className="resume-role">{data.profile.tagline}</p> : null}
+          {data.profile.bio ? <p className="resume-bio">{data.profile.bio}</p> : null}
+          {data.profile.achievement ? <p className="resume-achievement">{data.profile.achievement}</p> : null}
+          <div className="resume-actions">
+            {data.cards.some((card) => card.section === 'works') ? <a className="resume-btn primary" href="#works">查看代表作品</a> : null}
+            <EditSection id="hero" preview={preview} />
+          </div>
+        </div>
+        {data.profile.heroCover ? <img className="resume-hero-cover" src={data.profile.heroCover} alt="" /> : null}
       </section>
 
-      <div className="resume-section-head">
-        <h2>作品与笔记</h2>
-        <span>精选作品与笔记</span>
-      </div>
-      {data.cards.length ? (
-        <div className="resume-cards">
-          {data.cards.map((card) => (
-            <Link key={`${card.source}:${card.id}`} className="resume-card" to={`/resume/${card.source}/${card.id}`}>
-              <Cover card={card} />
-              <div className="resume-card-body">
-                <div className="resume-card-meta">
-                  <span className="resume-chip muted">{card.typeLabel}</span>
-                  <RoleChip typeLabel={card.typeLabel} roleLabel={card.roleLabel} />
-                </div>
-                <h3>{card.title}</h3>
-                <p>{card.blurb}</p>
-                <div className="resume-card-foot">查看详情 →</div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      ) : (
-        <div className="resume-empty">还没有放上作品卡片。管理员可以在后台「求职模式」里勾选站内内容，或新建一条。</div>
-      )}
+      {data.sections?.map((section) => {
+        const cards = data.cards.filter((card) => card.section === section.id);
+        if (!preview && ((section.id === 'works' || section.id === 'prototypes') && !cards.length
+          || section.id === 'experience' && !data.facts.length)) return null;
 
-      {data.facts.length ? (
-        <section className="resume-timeline">
-          <h2>经历</h2>
-          {data.facts.map((fact) => (
-            <div className="resume-tl" key={fact.title}>
-              <div className="resume-when">{fact.when}</div>
-              <div>
-                <strong>{fact.title}</strong>
-                {fact.detail ? <span>{fact.detail}</span> : null}
-              </div>
+        return (
+          <section key={section.id} id={section.id} className="resume-home-section">
+            <div className="resume-section-head">
+              <h2>{section.title}</h2>
+              <EditSection id={section.id} preview={preview} />
             </div>
-          ))}
-        </section>
-      ) : null}
-
-      <footer className="resume-foot">
-        <span>大千 · {data.profile.name}</span>
-        <span>无公开联系方式 · 无 PDF</span>
-      </footer>
+            {section.id === 'library' ? (
+              <div><p className="resume-bio">{data.libraryIntro}</p><Link to="/library" className="resume-btn">浏览大千图书馆</Link></div>
+            ) : section.id === 'experience' ? (
+              <div className="resume-timeline">
+                {data.facts.map((fact, index) => (
+                  <div className="resume-tl" key={index}>
+                    <div className="resume-when">{fact.when}</div>
+                    <div><strong>{fact.title}</strong>{fact.detail ? <span>{fact.detail}</span> : null}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className={'resume-cards resume-cards-' + section.id}>
+                {cards.map((card) => (
+                  <article key={card.source + ':' + card.id} className="resume-card">
+                    <Cover card={card} />
+                    <div className="resume-card-body">
+                      <h3>{card.title}</h3>
+                      <p>{card.blurb}</p>
+                      <div className="resume-actions">
+                        {section.id === 'prototypes' ? <Link className="resume-btn primary" to={card.entryUrl}>立即试玩</Link> : null}
+                        <Link to={'/resume/' + card.source + '/' + card.id + (preview ? '?preview=1' : '')}>查看详情 →</Link>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
+      <footer className="resume-foot"><span>大千 · {data.profile.name}</span></footer>
     </main>
   );
 }
 
-function ResumeDetailView({ profileName }: { profileName: string }) {
+function ResumeDetailView({ profileName, preview }: { profileName: string; preview: boolean }) {
   const { source = '', id = '' } = useParams();
   const [card, setCard] = useState<ResumeDetail | null>(null);
   const [bootstrap, setBootstrap] = useState<PublicBootstrap | null>(null);
@@ -183,7 +188,7 @@ function ResumeDetailView({ profileName }: { profileName: string }) {
     let cancelled = false;
     setLoading(true);
     setError('');
-    api.publicResumeCard(source, id)
+    api.publicResumeCard(source, id, preview)
       .then((result) => {
         if (cancelled) return;
         setCard(result);
@@ -195,7 +200,7 @@ function ResumeDetailView({ profileName }: { profileName: string }) {
         setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [source, id]);
+  }, [source, id, preview]);
 
   useEffect(() => {
     if (card?.source !== 'page') return;
@@ -221,7 +226,7 @@ function ResumeDetailView({ profileName }: { profileName: string }) {
       <main className="resume-wrap">
         <h1>这篇作品不在简历上</h1>
         <p className="resume-bio">{error || '它可能未公开，或没有被放进简历卡片。'}</p>
-        <p><Link to="/resume">← 返回简历概览</Link></p>
+        <p><Link to={preview ? "/resume?preview=1" : "/resume"}>← 返回简历概览</Link></p>
       </main>
     );
   }
@@ -231,7 +236,7 @@ function ResumeDetailView({ profileName }: { profileName: string }) {
   return (
     <main className="resume-wrap">
       <div>
-        <Link className="resume-btn ghost" to="/resume">← 返回简历概览</Link>
+        <Link className="resume-btn ghost" to={preview ? "/resume?preview=1" : "/resume"}>← 返回简历概览</Link>
       </div>
       <section className="resume-detail-hero">
         <Cover card={card} large />
@@ -275,11 +280,11 @@ function ResumeDetailView({ profileName }: { profileName: string }) {
         ) : null}
         {card.entryUrl ? <p><a href={card.entryUrl}>打开项目</a></p> : null}
         {card.libraryUrl ? <p><Link to={card.libraryUrl}>在大千图书馆中打开</Link></p> : null}
-        <p><Link to="/resume">← 回到作品卡片</Link></p>
+        <p><Link to={preview ? "/resume?preview=1" : "/resume"}>← 回到作品卡片</Link></p>
       </article>
       <footer className="resume-foot">
         <span>作品详情 · 只读</span>
-        <Link to="/resume">简历概览</Link>
+        <Link to={preview ? "/resume?preview=1" : "/resume"}>简历概览</Link>
       </footer>
     </main>
   );
@@ -287,18 +292,22 @@ function ResumeDetailView({ profileName }: { profileName: string }) {
 
 export function ResumeSite() {
   const { user } = useApp();
+  const location = useLocation();
+  const preview = user?.role === 'admin' && new URLSearchParams(location.search).get('preview') === '1';
   const [data, setData] = useState<ResumePublic | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
-    api.publicResume()
+    setData(null);
+    setError('');
+    api.publicResume(preview)
       .then((result) => { if (!cancelled) setData(result); })
       .catch((reason) => { if (!cancelled) setError(getErrorMessage(reason)); });
     return () => { cancelled = true; };
-  }, []);
+  }, [preview]);
 
-  if (!data?.published && user?.role !== 'admin' && (data || error)) {
+  if (!data?.published && !preview && data) {
     return <Navigate to="/" replace />;
   }
   if (error) {
@@ -325,11 +334,11 @@ export function ResumeSite() {
   const resume: OpenResume = data as OpenResume;
 
   return (
-    <ResumeFrame name={resume.profile.name} role={resume.profile.role} isolated={!resume.published}>
+    <ResumeFrame name={resume.profile.name} role={resume.profile.role} isolated={preview}>
       <Routes>
-        <Route path="/resume" element={<ResumeOverview data={resume} />} />
-        <Route path="/resume/:source/:id" element={<ResumeDetailView profileName={resume.profile.name} />} />
-        <Route path="*" element={<Navigate to="/resume" replace />} />
+        <Route path="/resume" element={<ResumeOverview data={resume} preview={preview} />} />
+        <Route path="/resume/:source/:id" element={<ResumeDetailView profileName={resume.profile.name} preview={preview} />} />
+        <Route path="*" element={<Navigate to={preview ? "/resume?preview=1" : "/resume"} replace />} />
       </Routes>
     </ResumeFrame>
   );

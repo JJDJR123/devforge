@@ -5,6 +5,7 @@ import { api } from '../api';
 import type { Breadcrumb, Page, PageLinks, PublicBootstrap } from '../types';
 import { cn, formatNumber, formatRelativeTime, getErrorMessage } from '../utils';
 import { PublicBlockEditor } from './PublicBlockEditor';
+import { PageDecoration } from '../components/PageDecoration';
 import { WikiPreview } from '../components/WikiPreview';
 
 export function PublicPage({ data }: { data: PublicBootstrap }) {
@@ -82,6 +83,7 @@ export function PublicPage({ data }: { data: PublicBootstrap }) {
 
   return (
     <article className="page-view public-page-view">
+      <PageDecoration decoration={data.site.decoration} />
       <div className="page-crumb">
         {breadcrumbModules.map((item) => (
           <span key={item.id} className="page-crumb-parent">
