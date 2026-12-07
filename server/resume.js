@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import {
   db,
   getModule,
-  getPage,
+  getAsset,
   getPortfolioItem,
   getProject,
   getPublicPage,
@@ -14,6 +14,9 @@ import {
 } from './db.js';
 
 const SOURCES = new Set(['project', 'page', 'portfolio']);
+const RPG_ID = '13a9a909-dccb-43c8-92dc-2439867b8295';
+const RPG = { id: RPG_ID, title: 'RPG 回合制小游戏', blurb: '试玩七关回合制战斗，观察装备和数值如何影响战局。', roleLabel: '可玩原型' };
+const SECTION_TITLES = { works: '代表作品', prototypes: '可玩原型', experience: '项目经历', library: '大千图书馆' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TONES = ['tone-a', 'tone-b', 'tone-c', 'tone-d', 'tone-e'];
 
@@ -29,8 +32,8 @@ export function isResumePublished(settings = getResumeSettings()) {
   return settings.published === true;
 }
 
-/** Known facts only. These are not editable and are not stored as free-form history. */
-export const RESUME_FACTS = [
+// Initial entries for installations without an editable experience section.
+const RESUME_FACTS = [
   {
     when: '2026.07 – 2026.11',
     title: '广州火柴人网络有限公司 · 战斗策划',
@@ -151,13 +154,6 @@ function isUuid(value) {
   return UUID_RE.test(String(value || ''));
 }
 
-function sourceExists(source, id) {
-  if (source === 'project') return Boolean(getProject(id));
-  if (source === 'page') return Boolean(getPage(id));
-  if (source === 'portfolio') return Boolean(getPortfolioItem(id));
-  return false;
-}
-
 function pageSearchText(id) {
   const row = db.prepare('SELECT search_text FROM pages WHERE id = ?').get(id);
   return row?.search_text || '';
@@ -171,6 +167,9 @@ function normalizePick(raw, index) {
   return {
     source,
     id,
+    title: cleanLine(raw.title, 80),
+    blurb: cleanLine(raw.blurb, 160),
+    coverUrl: cleanCoverUrl(raw.coverUrl),
     enabled: cleanBool(raw.enabled, true),
     order: cleanOrder(raw.order, index + 1),
   };
@@ -194,9 +193,8 @@ function normalizeCustom(raw, index) {
   };
 }
 
-export function getResumeSettings() {
-  const stored = getSetting('resume', {});
-  const source = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+function normalizeContent(source) {
+  const sections = Array.isArray(source.sections) ? source.sections : [];
   const picks = Array.isArray(source.picks)
     ? source.picks.map(normalizePick).filter(Boolean).slice(0, 80)
     : [];
@@ -204,43 +202,91 @@ export function getResumeSettings() {
     ? source.customs.map(normalizeCustom).filter(Boolean).slice(0, 40)
     : [];
   return {
-    // Ignore a legacy `enabled` flag. Older preview builds stored that as
-    // "show the resume", which must not open the site to guests.
-    published: source.published === true,
     name: cleanLine(source.name, 40, DEFAULT_RESUME.name),
-    role: cleanLine(source.role, 40, DEFAULT_RESUME.role),
-    tagline: cleanLine(source.tagline, 80, DEFAULT_RESUME.tagline),
-    bio: cleanMultiline(source.bio, 600) || DEFAULT_RESUME.bio,
+    role: cleanLine(source.role, 40),
+    tagline: cleanLine(source.tagline, 80),
+    bio: cleanMultiline(source.bio, 600),
+    achievement: cleanLine(source.achievement, 180),
+    heroCover: cleanCoverUrl(source.heroCover),
+    libraryIntro: cleanLine(source.libraryIntro, 160, '浏览游戏拆解、Godot 笔记和数值模型。'),
+    sections: Object.entries(SECTION_TITLES).map(([id, fallback], index) => {
+      const section = sections.find((entry) => entry?.id === id);
+      return { id, title: cleanLine(section?.title, 40, fallback), order: cleanOrder(section?.order, index + 1), enabled: cleanBool(section?.enabled, true) };
+    }).sort((a, b) => a.order - b.order),
+    facts: (Array.isArray(source.facts) ? source.facts : RESUME_FACTS).slice(0, 24).map((fact) => ({
+      when: cleanLine(fact?.when, 40), title: cleanLine(fact?.title, 100), detail: cleanMultiline(fact?.detail, 320),
+    })).filter((fact) => fact.title),
     picks,
     customs,
   };
 }
 
-export function updateResumeSettings(patch) {
-  const current = getResumeSettings();
-  const body = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {};
-  const picks = Array.isArray(body.picks)
-    ? body.picks.map(normalizePick).filter((pick) => pick && sourceExists(pick.source, pick.id)).slice(0, 80)
-    : current.picks;
-  const customs = Array.isArray(body.customs)
-    ? body.customs.map(normalizeCustom).filter(Boolean).slice(0, 40)
-    : current.customs;
-  const next = {
-    published: body.published === undefined ? current.published : body.published === true,
-    name: body.name === undefined ? current.name : (cleanLine(body.name, 40) || DEFAULT_RESUME.name),
-    role: body.role === undefined ? current.role : (cleanLine(body.role, 40) || DEFAULT_RESUME.role),
-    tagline: body.tagline === undefined ? current.tagline : (cleanLine(body.tagline, 80) || DEFAULT_RESUME.tagline),
-    bio: body.bio === undefined ? current.bio : (cleanMultiline(body.bio, 600) || DEFAULT_RESUME.bio),
-    picks,
-    customs,
+function readResume() {
+  const stored = getSetting('resume', {}) || {};
+  if (stored.schema === 1) return stored;
+  const published = stored.published === true;
+  const legacy = normalizeContent({ ...DEFAULT_RESUME, ...stored });
+  return {
+    schema: 1, published, revision: 0, publishedAt: null,
+    draft: { ...legacy, customs: [normalizeCustom(RPG, 0), ...legacy.customs.filter((card) => card.id !== RPG_ID)].slice(0, 40) },
+    live: published ? legacy : null,
   };
-  setSetting('resume', next);
-  return getResumeSettings();
+}
+
+export function getResumeSettings() {
+  const { draft, published, revision, publishedAt } = readResume();
+  return { ...draft, published, revision, publishedAt };
+}
+
+export function updateResumeSettings(body) {
+  const current = readResume();
+  if (body.revision !== current.revision) return false;
+  const draft = normalizeContent({ ...current.draft, ...body });
+  setSetting('resume', { ...current, draft, revision: current.revision + 1 });
+  return true;
+}
+
+export function publishResume(revision, published) {
+  const current = readResume();
+  if (revision !== current.revision) return 'conflict';
+  const cards = published ? buildPublicCards(current.draft) : [];
+  if (published && current.draft.sections.some((section) => section.id === 'works' && section.enabled)) {
+    if (current.draft.picks.some((pick) => pick.enabled && !cards.some((card) => card.source === pick.source && card.id === pick.id))) return 'private-reference';
+  }
+  if (published) {
+    const covers = [current.draft.heroCover, ...cards.map((card) => (
+      card.source === 'custom' ? card.coverUrl : current.draft.picks.find((pick) => pick.source === card.source && pick.id === card.id)?.coverUrl ?? ''
+    ))];
+    for (const cover of covers) {
+      const match = /^\/api\/(?:public\/)?assets\/([^/?#]+)/.exec(cover);
+      if (!match) continue;
+      const asset = getAsset(match[1]);
+      if (!asset || asset.purpose === 'dm' || !asset.mime.startsWith('image/')) return 'missing-cover';
+    }
+  }
+  const live = published ? {
+    ...current.draft,
+    picks: current.draft.picks.map((pick) => {
+      const card = cards.find((entry) => entry.source === pick.source && entry.id === pick.id);
+      if (!card) return pick;
+      return { ...pick, title: card.title, blurb: card.blurb, snapshotCover: card.coverUrl };
+    }),
+  } : current.live;
+  setSetting('resume', {
+    ...current, published, revision: current.revision + 1,
+    live,
+    publishedAt: published ? new Date().toISOString() : current.publishedAt,
+  });
+  return 'ok';
 }
 
 function mapAssetUrl(url, publishAssets) {
   const value = String(url || '');
-  return publishAssets ? publicAssetUrl(value) : value;
+  if (publishAssets) return publicAssetUrl(value);
+  if (/^\/api\/(?:public\/)?assets\/[^/?#]+$/.test(value)) {
+    return value.replace('/api/public/assets/', '/api/assets/') + '?resumePreview=1';
+  }
+  return value;
 }
 
 function buildPublicCards(settings, { publishAssets = false } = {}) {
@@ -329,7 +375,7 @@ function buildPublicCards(settings, { publishAssets = false } = {}) {
       coverUrl: mapAssetUrl(custom.coverUrl, publishAssets),
       glyph: custom.coverGlyph || glyphFrom('', custom.title),
       order: custom.order,
-      entryUrl: '',
+      entryUrl: custom.id === RPG_ID ? '/planning/games/rpg' : '',
       downloadUrl: '',
       fileName: '',
       libraryUrl: '',
@@ -338,8 +384,20 @@ function buildPublicCards(settings, { publishAssets = false } = {}) {
     });
   }
 
+  for (const card of cards) {
+    const pick = settings.picks.find((entry) => entry.source === card.source && entry.id === card.id);
+    card.title = pick?.title || card.title;
+    card.blurb = pick?.blurb || card.blurb;
+    if (pick?.snapshotCover !== undefined) {
+      card.coverUrl = mapAssetUrl(pick.snapshotCover.replace(/\?resumePreview=1$/, ''), publishAssets);
+    } else if (pick?.coverUrl) {
+      card.coverUrl = mapAssetUrl(pick.coverUrl, publishAssets);
+    }
+    card.section = card.source === 'custom' && card.id === RPG_ID ? 'prototypes' : 'works';
+  }
+  const enabled = new Set(settings.sections.filter((section) => section.enabled).map((section) => section.id));
   cards.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'zh'));
-  return cards.map((card, index) => ({ ...card, tone: TONES[index % TONES.length] }));
+  return cards.filter((card) => enabled.has(card.section)).map((card, index) => ({ ...card, tone: TONES[index % TONES.length] }));
 }
 
 function presentCard(card) {
@@ -354,30 +412,43 @@ function presentCard(card) {
     glyph: card.glyph,
     tone: card.tone,
     order: card.order,
+    section: card.section,
+    entryUrl: card.entryUrl,
   };
 }
 
-export function getPublicResume() {
-  const settings = getResumeSettings();
-  const published = isResumePublished(settings);
+function viewSettings(preview) {
+  const current = readResume();
+  return preview ? current.draft : current.published ? current.live : null;
+}
+
+export function getPublicResume(preview = false) {
+  const settings = viewSettings(preview);
+  if (!settings) return { published: false };
+  const sections = settings.sections.filter((section) => section.enabled);
   return {
-    published,
+    published: !preview,
     profile: {
       name: settings.name,
       role: settings.role,
       tagline: settings.tagline,
       bio: settings.bio,
+      achievement: settings.achievement,
+      heroCover: mapAssetUrl(settings.heroCover, !preview),
     },
-    facts: RESUME_FACTS,
-    cards: buildPublicCards(settings, { publishAssets: published }).map(presentCard),
+    sections,
+    libraryIntro: settings.libraryIntro,
+    facts: sections.some((section) => section.id === 'experience') ? settings.facts : [],
+    cards: buildPublicCards(settings, { publishAssets: !preview }).map(presentCard),
   };
 }
 
-export function getPublicResumeCard(source, id) {
+export function getPublicResumeCard(source, id, preview = false) {
   if (!SOURCES.has(source) && source !== 'custom') return null;
   if (!isUuid(id)) return null;
-  const settings = getResumeSettings();
-  const card = buildPublicCards(settings, { publishAssets: isResumePublished(settings) }).find((item) => item.source === source && item.id === id);
+  const settings = viewSettings(preview);
+  if (!settings) return null;
+  const card = buildPublicCards(settings, { publishAssets: !preview }).find((item) => item.source === source && item.id === id);
   if (!card) return null;
   return {
     ...presentCard(card),
@@ -391,15 +462,16 @@ export function getPublicResumeCard(source, id) {
 }
 
 export function publicResumeCoverUrls() {
-  if (!isResumePublished()) return [];
-  return buildPublicCards(getResumeSettings(), { publishAssets: true }).map((card) => card.coverUrl).filter(Boolean);
+  const settings = viewSettings(false);
+  return settings ? [mapAssetUrl(settings.heroCover, true), ...buildPublicCards(settings, { publishAssets: true }).map((card) => card.coverUrl)].filter(Boolean) : [];
 }
 
 export function resumeCoverRefs() {
-  const settings = getResumeSettings();
-  return settings.customs
-    .filter((custom) => custom.coverUrl)
-    .map((custom) => ({ url: custom.coverUrl, label: custom.title || '简历封面' }));
+  const { draft, live } = readResume();
+  return [draft, live].filter(Boolean).flatMap((settings) => [
+    { coverUrl: settings.heroCover, title: '作品集首屏' }, ...settings.customs, ...settings.picks,
+  ]).map((item) => ({ url: (item.snapshotCover ?? item.coverUrl)?.replace(/\?resumePreview=1$/, ''), label: item.title || '作品封面' }))
+    .filter((item) => item.url);
 }
 
 export function getResumeAdmin() {
@@ -439,7 +511,7 @@ export function getResumeAdmin() {
   const missing = settings.picks.filter((pick) => !known.has(`${pick.source}:${pick.id}`));
   return {
     settings,
-    facts: RESUME_FACTS,
+    facts: settings.facts,
     catalog: { projects, pages, portfolio },
     missing,
   };

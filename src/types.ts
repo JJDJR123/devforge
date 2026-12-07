@@ -439,6 +439,15 @@ export type ResumeProfile = {
   role: string;
   tagline: string;
   bio: string;
+  achievement: string;
+  heroCover: string;
+};
+
+export type ResumeSection = {
+  id: 'works' | 'prototypes' | 'experience' | 'library';
+  title: string;
+  order: number;
+  enabled: boolean;
 };
 
 export type ResumeCard = {
@@ -452,6 +461,8 @@ export type ResumeCard = {
   glyph: string;
   tone: string;
   order: number;
+  section: 'works' | 'prototypes';
+  entryUrl: string;
 };
 
 export type ResumePublic = {
@@ -459,6 +470,8 @@ export type ResumePublic = {
   profile?: ResumeProfile;
   facts?: ResumeFact[];
   cards?: ResumeCard[];
+  sections?: ResumeSection[];
+  libraryIntro?: string;
 };
 
 export type ResumeDetail = ResumeCard & {
@@ -475,6 +488,9 @@ export type ResumePick = {
   id: string;
   enabled: boolean;
   order: number;
+  title: string;
+  blurb: string;
+  coverUrl: string;
 };
 
 export type ResumeCustom = {
@@ -491,6 +507,11 @@ export type ResumeCustom = {
 
 export type ResumeSettings = ResumeProfile & {
   published: boolean;
+  revision: number;
+  publishedAt: string | null;
+  sections: ResumeSection[];
+  facts: ResumeFact[];
+  libraryIntro: string;
   picks: ResumePick[];
   customs: ResumeCustom[];
 };

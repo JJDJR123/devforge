@@ -175,6 +175,7 @@ import {
   isResumePublished,
   publicResumeCoverUrls,
   resumeCoverRefs,
+  publishResume,
   updateResumeSettings,
 } from './resume.js';
 import { installGameArchive, removeGameArchive, resolveGameFile } from './game-archive.js';
@@ -1013,32 +1014,48 @@ app.get('/api/public/kb', async (req) => ({
 
 app.get('/api/public/projects', async () => ({ projects: listProjects({ publicOnly: true }) }));
 
-function resumeRequestIsAdmin(req) {
-  return resolveSession(req)?.user?.role === 'admin';
-}
-
-app.get('/api/public/resume', async (req) => {
-  if (!isResumePublished() && !resumeRequestIsAdmin(req)) return { published: false };
+app.get('/api/public/resume', async (_req, reply) => {
+  reply.header('Cache-Control', 'no-store');
   return getPublicResume();
 });
 
 app.get('/api/public/resume/:source/:id', async (req, reply) => {
-  if (!isResumePublished() && !resumeRequestIsAdmin(req)) {
-    return fail(reply, 404, 'NOT_FOUND', '页面不存在。');
-  }
+  reply.header('Cache-Control', 'no-store');
   const card = getPublicResumeCard(req.params.source, req.params.id);
   if (!card) return fail(reply, 404, 'NOT_FOUND', '这篇作品不在简历页上，或尚未公开。');
   return card;
 });
 
-app.get('/api/admin/resume', { preHandler: requireAuth }, async () => getResumeAdmin());
+app.get('/api/admin/resume', { preHandler: requireAuth }, async (_req, reply) => {
+  reply.header('Cache-Control', 'private, no-store');
+  return getResumeAdmin();
+});
+
+app.get('/api/admin/resume/preview', { preHandler: requireAuth }, async (_req, reply) => {
+  reply.header('Cache-Control', 'private, no-store');
+  return getPublicResume(true);
+});
+
+app.get('/api/admin/resume/preview/:source/:id', { preHandler: requireAuth }, async (req, reply) => {
+  reply.header('Cache-Control', 'private, no-store');
+  return getPublicResumeCard(req.params.source, req.params.id, true) ?? fail(reply, 404, 'NOT_FOUND', '作品不存在或原内容尚未公开。');
+});
 
 app.put('/api/admin/resume', { preHandler: requireAuth }, async (req, reply) => {
   const body = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return fail(reply, 400, 'INVALID_BODY', '简历设置格式不正确。');
   }
-  updateResumeSettings(body);
+  if (!updateResumeSettings(body)) return fail(reply, 409, 'RESUME_CONFLICT', '草稿已在别处更新，请保留手头修改并重新加载。');
+  return getResumeAdmin();
+});
+
+app.post('/api/admin/resume/publication', { preHandler: requireAuth }, async (req, reply) => {
+  if (typeof req.body?.published !== 'boolean') return fail(reply, 400, 'INVALID_BODY', '请选择发布或关闭。');
+  const result = publishResume(req.body.revision, req.body.published);
+  if (result === 'conflict') return fail(reply, 409, 'RESUME_CONFLICT', '作品集已更新，请重新加载后台。');
+  if (result === 'private-reference') return fail(reply, 422, 'RESUME_SOURCE_PRIVATE', '代表作品含已删除或未公开的内容，请取消勾选或公开原内容。');
+  if (result === 'missing-cover') return fail(reply, 422, 'RESUME_COVER_MISSING', '作品集含已删除的封面素材，请替换封面后再发布。');
   return getResumeAdmin();
 });
 
@@ -2075,7 +2092,7 @@ function sendAsset(req, reply, publicCache = false) {
   reply.header('Content-Length', asset.size);
   reply.header(
     'Cache-Control',
-    publicCache ? 'public, max-age=86400' : 'private, max-age=31536000, immutable',
+    publicCache ? 'public, max-age=86400' : req.query?.resumePreview ? 'private, no-store' : 'private, max-age=31536000, immutable',
   );
   reply.header(
     'Content-Disposition',
