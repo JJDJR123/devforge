@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Gamepad2, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Check, Gamepad2, Loader2, Play, Plus, Trash2, Upload, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../state/AppContext';
 import { pageCopyOf } from '../pageCopy';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmDialog';
+import { ProjectPlayer } from '../components/ProjectPlayer';
 import type { ProjectItem, ProjectKind } from '../types';
 import { getErrorMessage } from '../utils';
 import '../styles/projects.css';
@@ -40,6 +41,7 @@ export function ProjectsView() {
   const { data: appData } = useApp();
   const page = pageCopyOf(appData?.site, 'projects');
   const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [playing, setPlaying] = useState<ProjectItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -171,6 +173,11 @@ export function ProjectsView() {
                 <p>{project.description || '还没有说明。'}</p>
                 <code>{project.entryUrl || '还没有游戏入口'}</code>
                 <div className="project-admin-actions">
+                  {project.kind !== 'concept' && project.entryUrl ? (
+                    <button type="button" className="btn btn-ghost" onClick={() => setPlaying(project)} aria-label={`试玩 ${project.title}`}>
+                      <Play size={14} /> 小窗口试玩
+                    </button>
+                  ) : null}
                   <button type="button" className="btn btn-ghost" onClick={() => edit(project)}>编辑</button>
                   <button
                     type="button"
@@ -265,6 +272,7 @@ export function ProjectsView() {
           </section>
         </>
       ) : null}
+      {playing ? <ProjectPlayer project={playing} onClose={() => setPlaying(null)} /> : null}
       <input ref={fileRef} type="file" accept=".zip,application/zip" hidden />
     </div>
   );

@@ -117,7 +117,8 @@ async function assertWheelScroll(page, selector, label) {
 
 async function checkBrowser(cookie) {
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ executablePath: process.env.DEVFORGE_BROWSER, headless: true });
+  const browser = await chromium.launch({ executablePath: process.env.DEVFORGE_BROWSER, headless: true,
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await guest.goto(BASE);
@@ -144,6 +145,15 @@ async function checkBrowser(cookie) {
     await preview.waitForURL('**/hiring#prototypes');
     await preview.getByRole('heading', { name: 'RPG 试玩入口' }).waitFor();
     await assertWheelScroll(preview, '.app-view', 'hiring editor');
+    await preview.setViewportSize({ width: 1440, height: 900 });
+    await preview.goto(`${BASE}/projects`);
+    await preview.getByRole('button', { name: '试玩 可视化手感' }).click();
+    const player = preview.getByRole('dialog', { name: '可视化手感 试玩' });
+    await player.waitFor();
+    const game = player.frameLocator('iframe[title="可视化手感"]');
+    await game.locator('canvas').waitFor({ timeout: 20000 });
+    await game.locator('#status').waitFor({ state: 'detached', timeout: 20000 });
+    await preview.waitForURL('**/projects');
     console.log('resume browser smoke ok');
   } finally {
     await browser.close();
@@ -177,6 +187,9 @@ async function main() {
     const initialPreview = await request('/api/admin/resume/preview', { cookie });
     assert(initialPreview.data.cards.some((card) => card.title === '可视化手感' && card.section === 'demos'
       && card.entryUrl === '/games-static/combat-lab/index.html'), 'Combat Lab is available as an independent game demo');
+    const initialProjects = await request('/api/projects', { cookie });
+    assert(initialProjects.data.projects.some((item) => item.title === '可视化手感' && item.kind === 'demo'
+      && item.entryUrl === '/games-static/combat-lab/index.html'), 'Combat Lab is registered in the project list');
 
     const module = await request('/api/modules', {
       method: 'POST',

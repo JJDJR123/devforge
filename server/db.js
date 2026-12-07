@@ -17,6 +17,16 @@ db.exec(`
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
 
+export const COMBAT_LAB_PROJECT = {
+  id: '79dbd1c7-87ed-4fac-a99a-46d0df35c5c3',
+  title: '可视化手感',
+  description: '逐帧调节五段连击，实时观察判定框、出招位移和命中反馈。',
+  coverUrl: '/games-static/combat-lab/cover.png',
+  entryUrl: '/games-static/combat-lab/index.html',
+  width: 1180,
+  height: 720,
+};
+
 function migrate() {
   let version = db.prepare('PRAGMA user_version').get().user_version;
 
@@ -533,6 +543,17 @@ function migrate() {
       );
     `);
     db.exec('PRAGMA user_version = 27;');
+  }
+
+  if (version < 28) {
+    const { id, title, description, coverUrl, entryUrl, width, height } = COMBAT_LAB_PROJECT;
+    const stamp = now();
+    db.prepare(`
+      INSERT INTO projects (id, title, description, kind, cover_url, entry_url, width, height, is_public, sort_order, created_at, updated_at)
+      SELECT ?, ?, ?, 'demo', ?, ?, ?, ?, 1, 0, ?, ?
+      WHERE NOT EXISTS (SELECT 1 FROM projects WHERE id = ? OR entry_url = ?)
+    `).run(id, title, description, coverUrl, entryUrl, width, height, stamp, stamp, id, entryUrl);
+    db.exec('PRAGMA user_version = 28;');
   }
 
   const stamp = now();

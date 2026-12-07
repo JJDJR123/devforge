@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {
+  COMBAT_LAB_PROJECT,
   db,
   getModule,
   getAsset,
@@ -16,16 +17,15 @@ import {
 const SOURCES = new Set(['project', 'page', 'portfolio']);
 const RPG_ID = '13a9a909-dccb-43c8-92dc-2439867b8295';
 const RPG = { id: RPG_ID, title: 'RPG 回合制小游戏', blurb: '试玩七关回合制战斗，观察装备和数值如何影响战局。', roleLabel: '可玩原型' };
-const COMBAT_LAB_ID = '79dbd1c7-87ed-4fac-a99a-46d0df35c5c3';
-const COMBAT_LAB_URL = '/games-static/combat-lab/index.html';
+const { id: COMBAT_LAB_ID, entryUrl: COMBAT_LAB_URL } = COMBAT_LAB_PROJECT;
 const COMBAT_LAB = {
   id: COMBAT_LAB_ID,
   section: 'demos',
-  title: '可视化手感',
-  blurb: '逐帧调节五段连击，实时观察判定框、出招位移和命中反馈。',
+  title: COMBAT_LAB_PROJECT.title,
+  blurb: COMBAT_LAB_PROJECT.description,
   body: '按住 J 体验连击。选择任意一段即可逐帧查看和调整，点击「重置参数」可恢复作者的整套参数。',
   roleLabel: '战斗调参',
-  coverUrl: '/games-static/combat-lab/cover.png',
+  coverUrl: COMBAT_LAB_PROJECT.coverUrl,
 };
 const SECTION_TITLES = { works: '代表作品', prototypes: '可玩原型', demos: '独立游戏 Demo', experience: '项目经历', library: '大千图书馆' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
