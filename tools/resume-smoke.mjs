@@ -174,6 +174,9 @@ async function main() {
     assert(setup.status === 200, `setup ${setup.status} ${JSON.stringify(setup.data)}`);
     const cookie = setup.cookie;
     assert(cookie.startsWith('df_session='), 'missing session cookie');
+    const initialPreview = await request('/api/admin/resume/preview', { cookie });
+    assert(initialPreview.data.cards.some((card) => card.title === '可视化手感' && card.section === 'demos'
+      && card.entryUrl === '/games-static/combat-lab/index.html'), 'Combat Lab is available as an independent game demo');
 
     const module = await request('/api/modules', {
       method: 'POST',

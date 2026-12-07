@@ -1,0 +1,9 @@
+可视化手感 · 大千
+
+Web build produced with Godot 4.7.2.
+Player sprite: Pixel Adventures Character by BDragon1727.
+https://bdragon1727.itch.io/16x16-pixel-adventures-character
+Enemy and supporting sprites: LuizMelo (CC0).
+https://luizmelo.itch.io/monsters-creatures-fantasy
+Effects: Spellspark Free by Khurdbeen (CC0).
+Font license: see FONT-LICENSE.txt.

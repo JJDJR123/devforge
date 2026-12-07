@@ -16,6 +16,17 @@ import {
 const SOURCES = new Set(['project', 'page', 'portfolio']);
 const RPG_ID = '13a9a909-dccb-43c8-92dc-2439867b8295';
 const RPG = { id: RPG_ID, title: 'RPG 回合制小游戏', blurb: '试玩七关回合制战斗，观察装备和数值如何影响战局。', roleLabel: '可玩原型' };
+const COMBAT_LAB_ID = '79dbd1c7-87ed-4fac-a99a-46d0df35c5c3';
+const COMBAT_LAB_URL = '/games-static/combat-lab/index.html';
+const COMBAT_LAB = {
+  id: COMBAT_LAB_ID,
+  section: 'demos',
+  title: '可视化手感',
+  blurb: '逐帧调节五段连击，实时观察判定框、出招位移和命中反馈。',
+  body: '按住 J 体验连击。选择任意一段即可逐帧查看和调整，点击「重置参数」可恢复作者的整套参数。',
+  roleLabel: '战斗调参',
+  coverUrl: '/games-static/combat-lab/cover.png',
+};
 const SECTION_TITLES = { works: '代表作品', prototypes: '可玩原型', demos: '独立游戏 Demo', experience: '项目经历', library: '大千图书馆' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TONES = ['tone-a', 'tone-b', 'tone-c', 'tone-d', 'tone-e'];
@@ -215,10 +226,12 @@ function normalizeContent(source) {
   const picks = Array.isArray(source.picks)
     ? source.picks.map(normalizePick).filter(Boolean).slice(0, 80)
     : [];
-  const customs = Array.isArray(source.customs)
-    ? source.customs.map(normalizeCustom).filter(Boolean).slice(0, 40)
-    : [];
+  const customCards = Array.isArray(source.customs) ? source.customs.map(normalizeCustom).filter(Boolean) : [];
+  const customs = customCards.filter((card) => card.id !== COMBAT_LAB_ID).slice(0, 40);
+  const combatLab = customCards.find((card) => card.id === COMBAT_LAB_ID);
+  if (combatLab) customs.push(combatLab);
   return {
+    combatLabInitialized: source.combatLabInitialized === true,
     name: cleanLine(source.name, 40, DEFAULT_RESUME.name),
     role: cleanLine(source.role, 40),
     tagline: cleanLine(source.tagline, 80),
@@ -235,18 +248,26 @@ function normalizeContent(source) {
   };
 }
 
+function initializeCombatLab(content) {
+  if (content.combatLabInitialized) return content;
+  const customs = content.customs.filter((card) => card.id !== COMBAT_LAB_ID);
+  const orders = [...content.picks, ...customs].filter((card) => card.section === 'demos').map((card) => card.order);
+  const order = Math.min(9999, Math.max(0, ...orders) + 1);
+  return { ...content, combatLabInitialized: true, customs: [...customs, normalizeCustom({ ...COMBAT_LAB, order }, 0)] };
+}
+
 function readResume() {
   const stored = getSetting('resume', {}) || {};
   if (stored.schema === 1) return { ...stored,
-    draft: { ...stored.draft, sections: normalizeSections(stored.draft.sections) },
-    live: stored.live ? { ...stored.live, sections: normalizeSections(stored.live.sections) } : null,
+    draft: initializeCombatLab({ ...stored.draft, sections: normalizeSections(stored.draft.sections) }),
+    live: stored.live ? initializeCombatLab({ ...stored.live, sections: normalizeSections(stored.live.sections) }) : null,
   };
   const published = stored.published === true;
   const legacy = normalizeContent({ ...DEFAULT_RESUME, ...stored });
   return {
     schema: 1, published, revision: 0, publishedAt: null,
-    draft: { ...legacy, customs: [normalizeCustom(RPG, 0), ...legacy.customs.filter((card) => card.id !== RPG_ID)].slice(0, 40) },
-    live: published ? legacy : null,
+    draft: initializeCombatLab({ ...legacy, customs: [normalizeCustom(RPG, 0), ...legacy.customs.filter((card) => card.id !== RPG_ID)].slice(0, 40) }),
+    live: published ? initializeCombatLab(legacy) : null,
   };
 }
 
@@ -392,7 +413,7 @@ function buildPublicCards(settings, { publishAssets = false } = {}) {
       coverUrl: mapAssetUrl(custom.coverUrl, publishAssets),
       glyph: custom.coverGlyph || glyphFrom('', custom.title),
       order: custom.order,
-      entryUrl: custom.id === RPG_ID ? '/planning/games/rpg' : '',
+      entryUrl: custom.id === RPG_ID ? '/planning/games/rpg' : custom.id === COMBAT_LAB_ID ? COMBAT_LAB_URL : '',
       downloadUrl: '',
       fileName: '',
       libraryUrl: '',
