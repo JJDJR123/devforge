@@ -102,6 +102,19 @@ function assertClosed(data, label) {
   }
 }
 
+async function assertWheelScroll(page, selector, label) {
+  const container = page.locator(selector);
+  await container.evaluate((element) => { element.scrollTop = 0; });
+  const canScroll = await container.evaluate((element) => element.scrollHeight > element.clientHeight + 1);
+  assert(canScroll, `${label}: browser fixture must overflow the viewport`);
+  const box = await container.boundingBox();
+  assert(box, `${label}: scroll container is visible`);
+  await page.mouse.move(box.x + Math.min(45, box.width / 2), box.y + box.height * 0.65);
+  await page.mouse.wheel(0, 650);
+  await page.waitForFunction((target) => document.querySelector(target)?.scrollTop > 0, selector, { timeout: 3000 })
+    .catch(() => { throw new Error(`${label}: mouse wheel did not scroll ${selector}`); });
+}
+
 async function checkBrowser(cookie) {
   const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({ executablePath: process.env.DEVFORGE_BROWSER, headless: true });
@@ -110,7 +123,10 @@ async function checkBrowser(cookie) {
     await guest.goto(BASE);
     await guest.waitForURL('**/resume');
     await guest.getByRole('heading', { name: 'RPG 回合制小游戏' }).waitFor();
+    const demo = guest.locator('#prototypes + #demos');
+    assert(await demo.getByRole('link', { name: '打开 Demo' }).getAttribute('href') === '/planning/prototypes', 'Demo section follows the playable prototype and links to its project');
     assert(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'mobile resume fits the viewport');
+    await assertWheelScroll(guest, '.resume-site', 'guest portfolio');
     await guest.getByRole('link', { name: '大千图书馆', exact: true }).click();
     await guest.waitForURL('**/library');
     await guest.goto(BASE);
@@ -118,14 +134,16 @@ async function checkBrowser(cookie) {
     await guest.waitForURL('**/planning/games/rpg');
     await guest.getByText('游客试玩 · 不保存', { exact: true }).first().waitFor();
 
-    const admin = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const admin = await browser.newContext({ viewport: { width: 1440, height: 600 } });
     await admin.addCookies([{ name: 'df_session', value: cookie.slice('df_session='.length), url: BASE }]);
     const preview = await admin.newPage();
     await preview.goto(`${BASE}/resume?preview=1`);
     await preview.getByText('仅管理员预览', { exact: true }).waitFor();
+    await assertWheelScroll(preview, '.resume-site', 'admin draft preview');
     await preview.locator('#prototypes').getByRole('button', { name: '编辑此区块' }).click();
     await preview.waitForURL('**/hiring#prototypes');
     await preview.getByRole('heading', { name: 'RPG 试玩入口' }).waitFor();
+    await assertWheelScroll(preview, '.app-view', 'hiring editor');
     console.log('resume browser smoke ok');
   } finally {
     await browser.close();
@@ -209,7 +227,7 @@ async function main() {
     const project = await request('/api/projects', {
       method: 'POST',
       cookie,
-      body: { title: '测试项目甲', description: '公开小项目说明。', kind: 'game', isPublic: true },
+      body: { title: '测试项目甲', description: '公开小项目说明。', kind: 'game', entryUrl: '/planning/prototypes', isPublic: true },
     });
     assert(project.status === 200, `project ${project.status}`);
     const hiddenProject = await request('/api/projects', {
@@ -327,7 +345,8 @@ async function main() {
       method: 'PUT', cookie: login.cookie,
       body: {
         revision: migrated.data.settings.revision,
-        picks: saved.data.settings.picks.filter((pick) => ![hiddenProject.data.project.id, secretPage.data.page.id].includes(pick.id)),
+        picks: saved.data.settings.picks.filter((pick) => ![hiddenProject.data.project.id, secretPage.data.page.id].includes(pick.id))
+          .map((pick) => pick.id === project.data.project.id ? { ...pick, section: 'demos' } : pick),
         customs: [{ ...rpg, order: 5 }, ...saved.data.settings.customs],
       },
     });

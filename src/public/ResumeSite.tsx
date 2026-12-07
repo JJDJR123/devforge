@@ -132,8 +132,8 @@ function ResumeOverview({ data, preview }: { data: OpenResume; preview: boolean 
 
       {data.sections?.map((section) => {
         const cards = data.cards.filter((card) => card.section === section.id);
-        if (!preview && ((section.id === 'works' || section.id === 'prototypes') && !cards.length
-          || section.id === 'experience' && !data.facts.length)) return null;
+        const empty = section.id === 'experience' ? !data.facts.length : section.id !== 'library' && !cards.length;
+        if (!preview && empty) return null;
 
         return (
           <section key={section.id} id={section.id} className="resume-home-section">
@@ -161,7 +161,9 @@ function ResumeOverview({ data, preview }: { data: OpenResume; preview: boolean 
                       <h3>{card.title}</h3>
                       <p>{card.blurb}</p>
                       <div className="resume-actions">
-                        {section.id === 'prototypes' ? <Link className="resume-btn primary" to={card.entryUrl}>立即试玩</Link> : null}
+                        {card.entryUrl && (section.id === 'prototypes' || section.id === 'demos') ? (
+                          <Link className="resume-btn primary" to={card.entryUrl}>{section.id === 'demos' ? '打开 Demo' : '立即试玩'}</Link>
+                        ) : null}
                         <Link to={'/resume/' + card.source + '/' + card.id + (preview ? '?preview=1' : '')}>查看详情 →</Link>
                       </div>
                     </div>

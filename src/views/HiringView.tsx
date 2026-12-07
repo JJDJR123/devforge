@@ -12,6 +12,7 @@ import type {
   ResumeSettings,
   ResumeAdmin,
   ResumeSection,
+  ResumeWorkSection,
 } from '../types';
 import { getErrorMessage } from '../utils';
 import '../styles/resume.css';
@@ -22,7 +23,7 @@ type Catalog = {
   portfolio: ResumeCatalogPortfolio[];
 };
 
-type PickDraft = Pick<ResumePick, 'enabled' | 'order' | 'title' | 'blurb' | 'coverUrl'>;
+type PickDraft = Pick<ResumePick, 'enabled' | 'order' | 'title' | 'blurb' | 'coverUrl' | 'section'>;
 
 const EMPTY_SETTINGS: ResumeSettings = {
   published: false, revision: 0, publishedAt: null, sections: [], facts: [], achievement: '', heroCover: '', libraryIntro: '',
@@ -40,6 +41,7 @@ const EDITOR_SECTIONS = [
   { id: 'hero', label: '首屏' },
   { id: 'works', label: '代表作品' },
   { id: 'prototypes', label: '可玩原型' },
+  { id: 'demos', label: '独立游戏 Demo' },
   { id: 'experience', label: '项目经历' },
   { id: 'library', label: '图书馆' },
 ] as const;
@@ -60,20 +62,10 @@ function pickKey(source: string, id: string) {
 
 function draftsFrom(settings: ResumeSettings, catalog: Catalog): Record<string, PickDraft> {
   const saved = new Map(settings.picks.map((pick) => [pickKey(pick.source, pick.id), pick]));
-  const drafts: Record<string, PickDraft> = {};
-  catalog.projects.forEach((item, index) => {
-    const pick = saved.get(pickKey('project', item.id));
-    drafts[pickKey('project', item.id)] = { enabled: Boolean(pick?.enabled), order: pick?.order ?? index + 1, title: pick?.title ?? '', blurb: pick?.blurb ?? '', coverUrl: pick?.coverUrl ?? '' };
-  });
-  catalog.pages.forEach((item, index) => {
-    const pick = saved.get(pickKey('page', item.id));
-    drafts[pickKey('page', item.id)] = { enabled: Boolean(pick?.enabled), order: pick?.order ?? index + 1, title: pick?.title ?? '', blurb: pick?.blurb ?? '', coverUrl: pick?.coverUrl ?? '' };
-  });
-  catalog.portfolio.forEach((item, index) => {
-    const pick = saved.get(pickKey('portfolio', item.id));
-    drafts[pickKey('portfolio', item.id)] = { enabled: Boolean(pick?.enabled), order: pick?.order ?? index + 1, title: pick?.title ?? '', blurb: pick?.blurb ?? '', coverUrl: pick?.coverUrl ?? '' };
-  });
-  return drafts;
+  return Object.fromEntries(catalogItems(catalog).map(({ key }, index) => {
+    const pick = saved.get(key);
+    return [key, { enabled: Boolean(pick?.enabled), order: pick?.order ?? index + 1, title: pick?.title ?? '', blurb: pick?.blurb ?? '', coverUrl: pick?.coverUrl ?? '', section: pick?.section ?? 'works' }];
+  }));
 }
 
 function newCustom(order: number): ResumeCustom {
@@ -240,13 +232,15 @@ export function HiringView() {
   if (loadFailed) return <div className="hiring-page"><p>暂时无法读取作品集草稿，请刷新重试。</p></div>;
 
   const section = settings.sections.find((item) => item.id === active.id);
+  const cardSection = active.id === 'demos' || active.id === 'works' ? active.id : null;
   const rpg = customs.find((item) => item.id === RPG_CARD_ID);
   const selected = items.filter((item) => drafts[item.key]?.enabled);
-  const works = [
-    ...selected.map((item) => ({ key: item.key, order: drafts[item.key].order, item, custom: undefined })),
+  const cards = [
+    ...selected.map((item) => ({ key: item.key, order: drafts[item.key].order, section: drafts[item.key].section ?? 'works', item, custom: undefined })),
     ...customs.filter((item) => item.id !== RPG_CARD_ID)
-      .map((custom) => ({ key: custom.id, order: custom.order, item: undefined, custom })),
-  ].sort((a, b) => a.order - b.order);
+      .map((custom) => ({ key: custom.id, order: custom.order, section: custom.section ?? 'works', item: undefined, custom })),
+  ];
+  const works = cards.filter((card) => card.section === cardSection).sort((a, b) => a.order - b.order);
   const nextOrder = () => Math.max(0, ...works.map((item) => item.order)) + 1;
 
   function moveWork(index: number, offset: -1 | 1) {
@@ -276,6 +270,7 @@ export function HiringView() {
           <label className="hire-field">标签
             <input value={item.roleLabel} onChange={(event) => updateCustom(item.id, { roleLabel: event.target.value })} />
           </label>
+          {!isRpg ? <CardSectionField value={item.section} change={(section) => updateCustom(item.id, { section })} /> : null}
           <label className="hire-field full">卡片简介
             <input value={item.blurb} onChange={(event) => updateCustom(item.id, { blurb: event.target.value })} />
           </label>
@@ -321,7 +316,7 @@ export function HiringView() {
           {EDITOR_SECTIONS.map(({ id, label }) => (
             <Link key={id} to={'#' + id} aria-current={active.id === id ? 'location' : undefined} onClick={() => { setPicking(false); setExpanded(null); }}>
               {label}
-              {id === 'works' ? <span>{works.length}</span> : null}
+              {id === 'works' || id === 'demos' ? <span>{cards.filter((card) => card.section === id).length}</span> : null}
             </Link>
           ))}
         </nav>
@@ -329,10 +324,10 @@ export function HiringView() {
         <section className="hire-panel hire-active-panel" id={active.id} aria-labelledby="hire-section-title">
           <div className="hire-section-header">
             <h2 id="hire-section-title">{active.label}</h2>
-            {active.id === 'works' ? <div className="hire-section-actions">
+            {cardSection ? <div className="hire-section-actions">
               <button type="button" className="resume-btn primary" aria-expanded={picking} onClick={() => setPicking((current) => !current)}>{picking ? '关闭内容选择' : '添加站内作品'}</button>
               <button type="button" className="resume-btn" onClick={() => {
-                const item = newCustom(nextOrder());
+                const item = { ...newCustom(nextOrder()), section: cardSection };
                 setCustoms((current) => [...current, item]);
                 setExpanded(item.id);
                 setPicking(false);
@@ -385,9 +380,9 @@ export function HiringView() {
         </div>
           ) : null}
 
-          {active.id === 'works' ? <>
+          {cardSection ? <>
             {picking ? <CatalogPicker items={items.filter((item) => !drafts[item.key]?.enabled)} onAdd={(item) => {
-              updateDraft(item.key, { enabled: true, order: nextOrder() });
+              updateDraft(item.key, { enabled: true, order: nextOrder(), section: cardSection });
               setExpanded(item.key);
               setPicking(false);
             }} /> : null}
@@ -413,6 +408,7 @@ export function HiringView() {
                         <label className="hire-field">展示标题
                           <input value={draft.title} placeholder={item.title} onChange={(event) => updateDraft(key, { title: event.target.value })} />
                         </label>
+                        <CardSectionField value={draft.section} change={(section) => updateDraft(key, { section })} />
                         <label className="hire-field full">卡片简介
                           <input value={draft.blurb} placeholder="留空时沿用原内容摘要" onChange={(event) => updateDraft(key, { blurb: event.target.value })} />
                         </label>
@@ -422,12 +418,12 @@ export function HiringView() {
                       <div className="hire-actions"><button type="button" className="resume-btn ghost" onClick={() => {
                         updateDraft(key, { enabled: false });
                         setExpanded(null);
-                      }}>移出代表作品</button></div>
+                      }}>移出栏目</button></div>
                     </div> : null}
                   </article>
                 );
               })}
-            </div> : <p className="hire-empty">还没有代表作品。添加一篇已公开的文章、项目或作品文件，或新建一张卡片。</p>}
+            </div> : <p className="hire-empty">{cardSection === 'demos' ? '还没有独立游戏 Demo。添加一个已公开的小项目，或新建一张介绍卡。' : '还没有代表作品。添加一篇已公开的文章、项目或作品文件，或新建一张卡片。'}</p>}
           </> : null}
 
           {active.id === 'prototypes' ? (
@@ -482,6 +478,15 @@ function CoverField({ value, change, upload }: { value: string; change: (value: 
       </div>
     </div>
   );
+}
+
+function CardSectionField({ value = 'works', change }: { value?: ResumeWorkSection; change: (section: ResumeWorkSection) => void }) {
+  return <label className="hire-field">所属栏目
+    <select value={value} onChange={(event) => change(event.target.value === 'demos' ? 'demos' : 'works')}>
+      <option value="works">代表作品</option>
+      <option value="demos">独立游戏 Demo</option>
+    </select>
+  </label>;
 }
 
 function CatalogPicker({ items, onAdd }: { items: CatalogItem[]; onAdd: (item: CatalogItem) => void }) {

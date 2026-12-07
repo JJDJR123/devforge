@@ -443,8 +443,10 @@ export type ResumeProfile = {
   heroCover: string;
 };
 
+export type ResumeWorkSection = 'works' | 'demos';
+
 export type ResumeSection = {
-  id: 'works' | 'prototypes' | 'experience' | 'library';
+  id: ResumeWorkSection | 'prototypes' | 'experience' | 'library';
   title: string;
   order: number;
   enabled: boolean;
@@ -461,7 +463,7 @@ export type ResumeCard = {
   glyph: string;
   tone: string;
   order: number;
-  section: 'works' | 'prototypes';
+  section: ResumeWorkSection | 'prototypes';
   entryUrl: string;
 };
 
@@ -486,6 +488,7 @@ export type ResumeDetail = ResumeCard & {
 export type ResumePick = {
   source: Exclude<ResumeSource, 'custom'>;
   id: string;
+  section?: ResumeWorkSection;
   enabled: boolean;
   order: number;
   title: string;
@@ -495,6 +498,7 @@ export type ResumePick = {
 
 export type ResumeCustom = {
   id: string;
+  section?: ResumeWorkSection;
   title: string;
   blurb: string;
   body: string;

@@ -16,7 +16,7 @@ import {
 const SOURCES = new Set(['project', 'page', 'portfolio']);
 const RPG_ID = '13a9a909-dccb-43c8-92dc-2439867b8295';
 const RPG = { id: RPG_ID, title: 'RPG 回合制小游戏', blurb: '试玩七关回合制战斗，观察装备和数值如何影响战局。', roleLabel: '可玩原型' };
-const SECTION_TITLES = { works: '代表作品', prototypes: '可玩原型', experience: '项目经历', library: '大千图书馆' };
+const SECTION_TITLES = { works: '代表作品', prototypes: '可玩原型', demos: '独立游戏 Demo', experience: '项目经历', library: '大千图书馆' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TONES = ['tone-a', 'tone-b', 'tone-c', 'tone-d', 'tone-e'];
 
@@ -159,6 +159,10 @@ function pageSearchText(id) {
   return row?.search_text || '';
 }
 
+function workSection(value) {
+  return value === 'demos' ? 'demos' : 'works';
+}
+
 function normalizePick(raw, index) {
   if (!raw || typeof raw !== 'object') return null;
   const source = String(raw.source || '');
@@ -167,6 +171,7 @@ function normalizePick(raw, index) {
   return {
     source,
     id,
+    section: workSection(raw.section),
     title: cleanLine(raw.title, 80),
     blurb: cleanLine(raw.blurb, 160),
     coverUrl: cleanCoverUrl(raw.coverUrl),
@@ -182,6 +187,7 @@ function normalizeCustom(raw, index) {
   if (!title) return null;
   return {
     id,
+    section: workSection(raw.section),
     title,
     blurb: cleanLine(raw.blurb, 160),
     body: cleanMultiline(raw.body, 4000),
@@ -193,8 +199,19 @@ function normalizeCustom(raw, index) {
   };
 }
 
+function normalizeSections(input) {
+  const saved = Array.isArray(input) ? input : [];
+  const sections = Object.entries(SECTION_TITLES).map(([id, label], index) => {
+    const section = saved.find((entry) => entry?.id === id);
+    return { id, title: cleanLine(section?.title, 40, label), order: cleanOrder(section?.order, index + 1), enabled: cleanBool(section?.enabled, true) };
+  }).sort((a, b) => a.order - b.order);
+  if (saved.some((entry) => entry?.id === 'demos')) return sections;
+  const [demos] = sections.splice(sections.findIndex((section) => section.id === 'demos'), 1);
+  sections.splice(sections.findIndex((section) => section.id === 'prototypes') + 1, 0, demos);
+  return sections.map((section, index) => ({ ...section, order: index + 1 }));
+}
+
 function normalizeContent(source) {
-  const sections = Array.isArray(source.sections) ? source.sections : [];
   const picks = Array.isArray(source.picks)
     ? source.picks.map(normalizePick).filter(Boolean).slice(0, 80)
     : [];
@@ -209,10 +226,7 @@ function normalizeContent(source) {
     achievement: cleanLine(source.achievement, 180),
     heroCover: cleanCoverUrl(source.heroCover),
     libraryIntro: cleanLine(source.libraryIntro, 160, '浏览游戏拆解、Godot 笔记和数值模型。'),
-    sections: Object.entries(SECTION_TITLES).map(([id, fallback], index) => {
-      const section = sections.find((entry) => entry?.id === id);
-      return { id, title: cleanLine(section?.title, 40, fallback), order: cleanOrder(section?.order, index + 1), enabled: cleanBool(section?.enabled, true) };
-    }).sort((a, b) => a.order - b.order),
+    sections: normalizeSections(source.sections),
     facts: (Array.isArray(source.facts) ? source.facts : RESUME_FACTS).slice(0, 24).map((fact) => ({
       when: cleanLine(fact?.when, 40), title: cleanLine(fact?.title, 100), detail: cleanMultiline(fact?.detail, 320),
     })).filter((fact) => fact.title),
@@ -223,7 +237,10 @@ function normalizeContent(source) {
 
 function readResume() {
   const stored = getSetting('resume', {}) || {};
-  if (stored.schema === 1) return stored;
+  if (stored.schema === 1) return { ...stored,
+    draft: { ...stored.draft, sections: normalizeSections(stored.draft.sections) },
+    live: stored.live ? { ...stored.live, sections: normalizeSections(stored.live.sections) } : null,
+  };
   const published = stored.published === true;
   const legacy = normalizeContent({ ...DEFAULT_RESUME, ...stored });
   return {
@@ -250,10 +267,9 @@ export function publishResume(revision, published) {
   const current = readResume();
   if (revision !== current.revision) return 'conflict';
   const cards = published ? buildPublicCards(current.draft) : [];
-  if (published && current.draft.sections.some((section) => section.id === 'works' && section.enabled)) {
-    if (current.draft.picks.some((pick) => pick.enabled && !cards.some((card) => card.source === pick.source && card.id === pick.id))) return 'private-reference';
-  }
   if (published) {
+    const enabled = new Set(current.draft.sections.filter((section) => section.enabled).map((section) => section.id));
+    if (current.draft.picks.some((pick) => pick.enabled && enabled.has(workSection(pick.section)) && !cards.some((card) => card.source === pick.source && card.id === pick.id))) return 'private-reference';
     const covers = [current.draft.heroCover, ...cards.map((card) => (
       card.source === 'custom' ? card.coverUrl : current.draft.picks.find((pick) => pick.source === card.source && pick.id === card.id)?.coverUrl ?? ''
     ))];
@@ -368,6 +384,7 @@ function buildPublicCards(settings, { publishAssets = false } = {}) {
     cards.push({
       source: 'custom',
       id: custom.id,
+      section: custom.id === RPG_ID ? 'prototypes' : workSection(custom.section),
       title: custom.title,
       blurb: snippet(custom.blurb, '自定义简历条目。'),
       typeLabel: TYPE_LABEL.custom,
@@ -393,7 +410,7 @@ function buildPublicCards(settings, { publishAssets = false } = {}) {
     } else if (pick?.coverUrl) {
       card.coverUrl = mapAssetUrl(pick.coverUrl, publishAssets);
     }
-    card.section = card.source === 'custom' && card.id === RPG_ID ? 'prototypes' : 'works';
+    if (pick) card.section = workSection(pick.section);
   }
   const enabled = new Set(settings.sections.filter((section) => section.enabled).map((section) => section.id));
   cards.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'zh'));
