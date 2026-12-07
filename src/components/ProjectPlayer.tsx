@@ -32,7 +32,9 @@ export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onCl
       return;
     }
     const entry = project.entryUrl;
-    if (!entry.startsWith('/games/') && !entry.startsWith('/games-static/')) {
+    // Combat Lab is same-origin and its static route already permits framing.
+    // Loading it directly avoids fetching its WebAssembly twice on open.
+    if (entry.startsWith('/games-static/combat-lab/') || (!entry.startsWith('/games/') && !entry.startsWith('/games-static/'))) {
       setFrameSrc(entry);
       setLoading(true);
       return;
@@ -107,6 +109,7 @@ export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onCl
                 height="100%"
                 allow="fullscreen; autoplay; gamepad; clipboard-write; cross-origin-isolated"
                 allowFullScreen
+                onLoad={() => setLoading(false)}
               />
               {loading ? <div className="project-player-loading"><Loader2 size={18} className="spin" /> 正在载入游戏…</div> : null}
             </>

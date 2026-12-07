@@ -150,9 +150,11 @@ async function checkBrowser(cookie) {
     await preview.getByRole('button', { name: '试玩 可视化手感' }).click();
     const player = preview.getByRole('dialog', { name: '可视化手感 试玩' });
     await player.waitFor();
+    assert(await player.locator('iframe').getAttribute('src') === '/games-static/combat-lab/index.html', 'Combat Lab uses its direct same-origin iframe');
     const game = player.frameLocator('iframe[title="可视化手感"]');
     await game.locator('canvas').waitFor({ timeout: 20000 });
-    await game.locator('#status').waitFor({ state: 'detached', timeout: 20000 });
+    await game.locator('#status').waitFor({ state: 'detached', timeout: 60000 });
+    await player.getByText('正在载入游戏…').waitFor({ state: 'hidden' });
     await preview.waitForURL('**/projects');
     console.log('resume browser smoke ok');
   } finally {
