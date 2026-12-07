@@ -21,7 +21,9 @@ if (-not $BuildOnly) {
 
 function Invoke-DeployCommand {
   param([string]$Command, [string[]]$CommandArgs, [string]$Failure)
-  & $Command @CommandArgs
+  # Native tools such as pnpm print normal status lines to stderr. Merge it so
+  # ErrorActionPreference=Stop does not turn a successful build into a deploy error.
+  & $Command @CommandArgs 2>&1
   if ($LASTEXITCODE -ne 0) { throw $Failure }
 }
 
@@ -68,7 +70,9 @@ try {
 
   Write-Host "[deploy] Activating $stamp..."
   $remote = [IO.File]::ReadAllText($activationScript) -replace "`r", ""
-  $remote | & ssh @sshArgs $Server "bash -s -- '$stamp'"
+  # PowerShell may still re-add CR when piping stdin on Windows. Strip it on
+  # the remote side so bash does not receive CRLF line endings.
+  $remote | & ssh @sshArgs $Server "tr -d '\r' | bash -s -- '$stamp'"
   if ($LASTEXITCODE -ne 0) { throw "Release activation failed. Check the remote output for rollback status." }
   Write-Host "[deploy] Deployed $commit."
 } finally {
