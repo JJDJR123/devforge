@@ -162,7 +162,7 @@ function ResumeOverview({ data, preview }: { data: OpenResume; preview: boolean 
                       <p>{card.blurb}</p>
                       <div className="resume-actions">
                         {card.entryUrl && (section.id === 'prototypes' || section.id === 'demos') ? (
-                          <Link className="resume-btn primary" to={card.entryUrl}>{section.id === 'demos' ? '打开 Demo' : '立即试玩'}</Link>
+                          <Link className="resume-btn primary" to={card.entryUrl} reloadDocument={section.id === 'demos'}>{section.id === 'demos' ? '打开 Demo' : '立即试玩'}</Link>
                         ) : null}
                         <Link to={'/resume/' + card.source + '/' + card.id + (preview ? '?preview=1' : '')}>查看详情 →</Link>
                       </div>
