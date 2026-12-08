@@ -1961,8 +1961,10 @@ function publicAssetIds() {
     const id = assetIdFromUrl(value);
     if (id) ids.add(id);
   };
-  addUrl(getSiteSettings().logoUrl);
-  addUrl(getSiteSettings().decoration?.src);
+  const site = getSiteSettings();
+  addUrl(site.logoUrl);
+  addUrl(site.decoration?.src);
+  addUrl(site.home?.backgroundUrl);
   for (const module of listPublicModules()) addUrl(module.iconUrl);
   for (const url of publicResumeCoverUrls()) addUrl(url);
   const publicPages = new Set(listPublicPageMeta().map((page) => page.id));
@@ -1988,8 +1990,10 @@ function collectAssetUsage() {
     usage.set(assetId, entry);
   };
 
-  addUsage(assetIdFromUrl(getSiteSettings().logoUrl), 'site');
-  addUsage(assetIdFromUrl(getSiteSettings().decoration?.src), 'site');
+  const site = getSiteSettings();
+  addUsage(assetIdFromUrl(site.logoUrl), 'site');
+  addUsage(assetIdFromUrl(site.decoration?.src), 'site');
+  addUsage(assetIdFromUrl(site.home?.backgroundUrl), 'site');
   for (const ref of resumeCoverRefs()) {
     addUsage(assetIdFromUrl(ref.url), 'page', `简历 · ${ref.label}`);
   }
@@ -2081,7 +2085,7 @@ app.post('/api/assets/delete', { preHandler: requireAuth }, async (req, reply) =
 function sendAsset(req, reply, publicCache = false) {
   const asset = getAsset(req.params.id);
   if (!asset) return fail(reply, 404, 'NOT_FOUND', '文件不存在。');
-  if (publicCache && !publicAssetIds().has(asset.id)) {
+  if (publicCache && (asset.purpose === 'dm' || !publicAssetIds().has(asset.id))) {
     return fail(reply, 404, 'NOT_FOUND', '文件不存在。');
   }
   const file = path.join(UPLOAD_DIR, asset.filename);

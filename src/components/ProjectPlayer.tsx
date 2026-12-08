@@ -4,7 +4,6 @@ import type { ProjectItem } from '../types';
 import '../styles/projects.css';
 
 export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onClose: () => void }) {
-  const [frameSrc, setFrameSrc] = useState(project.entryUrl);
   const [loading, setLoading] = useState(project.kind !== 'concept' && !!project.entryUrl);
   const needsHttps = project.kind !== 'concept' && !!project.entryUrl && !window.isSecureContext;
 
@@ -20,51 +19,6 @@ export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onCl
       document.body.style.overflow = previous;
     };
   }, [onClose]);
-
-  useEffect(() => {
-    if (needsHttps) {
-      setLoading(false);
-      return;
-    }
-    if (project.kind === 'concept' || !project.entryUrl) {
-      setFrameSrc(project.entryUrl);
-      setLoading(false);
-      return;
-    }
-    const entry = project.entryUrl;
-    // Combat Lab is same-origin and its static route already permits framing.
-    // Loading it directly avoids fetching its WebAssembly twice on open.
-    if (entry.startsWith('/games-static/combat-lab/') || (!entry.startsWith('/games/') && !entry.startsWith('/games-static/'))) {
-      setFrameSrc(entry);
-      setLoading(true);
-      return;
-    }
-    let objectUrl = '';
-    let cancelled = false;
-    setLoading(true);
-    fetch(entry, { credentials: 'same-origin' })
-      .then((response) => {
-        if (!response.ok) throw new Error('game entry failed');
-        return response.text();
-      })
-      .then((html) => {
-        if (cancelled) return;
-        const base = new URL('.', new URL(entry, window.location.origin)).href;
-        const withBase = /<head[^>]*>/i.test(html)
-          ? html.replace(/<head([^>]*)>/i, `<head$1><base href="${base}">`)
-          : `<!doctype html><html><head><base href="${base}"></head><body>${html}</body></html>`;
-        objectUrl = URL.createObjectURL(new Blob([withBase], { type: 'text/html' }));
-        setFrameSrc(objectUrl);
-      })
-      .catch(() => {
-        if (!cancelled) setFrameSrc(entry);
-      })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [project.entryUrl, project.kind, needsHttps]);
 
   const playable = project.kind !== 'concept' && project.entryUrl;
   const width = Math.max(320, Math.min(1280, project.width || 960));
@@ -103,7 +57,7 @@ export function ProjectPlayer({ project, onClose }: { project: ProjectItem; onCl
           ) : playable ? (
             <>
               <iframe
-                src={frameSrc}
+                src={project.entryUrl}
                 title={project.title}
                 width="100%"
                 height="100%"

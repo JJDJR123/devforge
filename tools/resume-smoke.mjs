@@ -156,6 +156,16 @@ async function checkBrowser(cookie) {
     await game.locator('#status').waitFor({ state: 'detached', timeout: 60000 });
     await player.getByText('正在载入游戏…').waitFor({ state: 'hidden' });
     await preview.waitForURL('**/projects');
+    await player.locator('header').getByRole('button', { name: '关闭' }).click();
+    const frogEntries = [];
+    preview.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/games-static/frog/wawawa.html') frogEntries.push(request.url());
+    });
+    await preview.getByRole('button', { name: '试玩 青蛙' }).click();
+    const frogPlayer = preview.getByRole('dialog', { name: '青蛙 试玩' });
+    await frogPlayer.frameLocator('iframe').locator('canvas').waitFor();
+    await frogPlayer.frameLocator('iframe').locator('#status').waitFor({ state: 'detached', timeout: 60000 });
+    assert(frogEntries.length === 1, 'legacy Godot game loads its entry once per launch');
     console.log('resume browser smoke ok');
   } finally {
     await browser.close();
@@ -221,6 +231,17 @@ async function main() {
     const initialProjects = await request('/api/projects', { cookie });
     assert(initialProjects.data.projects.some((item) => item.title === '可视化手感' && item.kind === 'demo'
       && item.entryUrl === '/games-static/combat-lab/index.html'), 'Combat Lab is registered in the project list');
+
+    const background = new FormData();
+    background.set('file', new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jDYoAAAAASUVORK5CYII=', 'base64')], { type: 'image/png' }), 'background.png');
+    const asset = await request('/api/uploads', { method: 'POST', cookie, form: background });
+    assert(asset.status === 200, 'upload home background');
+    const site = await request('/api/settings/site', { method: 'PUT', cookie, body: { name: '测试', home: { backgroundUrl: asset.data.url } } });
+    assert(site.status === 200, 'save home background');
+    const home = await request('/api/public/bootstrap');
+    assert((await request(home.data.site.home.backgroundUrl)).status === 200, 'guest can load the configured home background');
+    const removal = await request('/api/assets/delete', { method: 'POST', cookie, body: { ids: [asset.data.id] } });
+    assert(removal.data.skipped.some((item) => item.id === asset.data.id && item.reason === 'IN_USE'), 'active home background protected from asset cleanup');
 
     const module = await request('/api/modules', {
       method: 'POST',
