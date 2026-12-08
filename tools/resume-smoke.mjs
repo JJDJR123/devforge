@@ -162,6 +162,35 @@ async function checkBrowser(cookie) {
   }
 }
 
+async function checkDemoEditor(cookie) {
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch({ executablePath: process.env.DEVFORGE_BROWSER, headless: true });
+  try {
+    const editor = await browser.newPage();
+    await editor.context().addCookies([{ name: 'df_session', value: cookie.slice('df_session='.length), url: BASE }]);
+    await editor.goto(BASE + '/hiring#demos');
+    const frog = editor.locator('.hire-work-toggle').filter({ hasText: '青蛙' });
+    await frog.click();
+    await editor.getByRole('button', { name: '移出栏目' }).click();
+    await editor.getByRole('button', { name: '添加站内作品' }).click();
+    await editor.getByRole('button', { name: '添加 青蛙', exact: true }).click();
+    await editor.getByRole('button', { name: '保存草稿' }).click();
+    await editor.getByText(/草稿已保存。/).waitFor();
+    await editor.reload();
+    await frog.waitFor();
+    await editor.getByRole('button', { name: '发布本版' }).click();
+    await editor.getByText(/发布成功。/).waitFor();
+    const guest = await browser.newPage();
+    await guest.goto(BASE + '/resume');
+    const card = guest.locator('#demos article').filter({ has: guest.getByRole('heading', { name: '青蛙', exact: true }) });
+    await card.getByText('查看详情').click();
+    await guest.getByRole('heading', { name: '青蛙', exact: true }).waitFor();
+    console.log('Demo editor save, reload, publish and guest detail ok');
+  } finally {
+    await browser.close();
+  }
+}
+
 async function main() {
   let server = startServer();
   try {
@@ -410,7 +439,28 @@ async function main() {
     const newLive = await request('/api/public/resume');
     assert(newLive.data.profile.name === '草稿名字', 'publish updates visitor content');
     if (process.env.DEVFORGE_BROWSER) await checkBrowser(login.cookie);
-    const closedAgain = await publish(republished.data.settings.revision, false);
+    const demos = [project.data.project.id, 'wawawa-frog', initialProjects.data.projects.find((p) => p.title === '可视化手感').id];
+    const demoDraft = await request('/api/admin/resume', {
+      method: 'PUT', cookie: login.cookie,
+      body: { revision: republished.data.settings.revision, picks: demos.map((id, order) => ({ source: 'project', id, order, section: 'demos' })) },
+    });
+    assert(demoDraft.status === 200 && demoDraft.data.settings.picks.length === demos.length, 'all three selected Demo projects survive save');
+    const demoLive = await publish(demoDraft.data.settings.revision, true);
+    assert(demoLive.status === 200, 'three Demo projects publish');
+    const publicDemos = await request('/api/public/resume');
+    for (const id of demos) {
+      assert(publicDemos.data.cards.some((card) => card.id === id && card.section === 'demos'), 'published Demo visible: ' + id);
+      assert((await request('/api/public/resume/project/' + id)).status === 200, 'published Demo detail: ' + id);
+    }
+    const extraCards = Array.from({ length: 42 }, (_, i) => ({
+      id: crypto.randomUUID(), section: 'demos', title: '扩展 Demo ' + i,
+    }));
+    const many = await request('/api/admin/resume', {
+      method: 'PUT', cookie: login.cookie,
+      body: { revision: demoLive.data.settings.revision, customs: [...demoLive.data.settings.customs, ...extraCards] },
+    });
+    assert(many.status === 200 && extraCards.every(({ id }) => many.data.settings.customs.some((card) => card.id === id)), 'no custom Demo silently truncated');
+    const closedAgain = await publish(many.data.settings.revision, false);
     assert(closedAgain.status === 200 && closedAgain.data.settings.published === false, 'admin can close the resume again');
     await stopServer(server);
     server = startServer();
@@ -425,6 +475,7 @@ async function main() {
     });
     const stillThere = await request('/api/admin/resume/preview', { cookie: loginAgain.cookie });
     assert(stillThere.data.cards.some((card) => card.id === customId), 'admin preview survives restart');
+    if (process.env.DEVFORGE_BROWSER) await checkDemoEditor(loginAgain.cookie);
     console.log('resume smoke ok');
   } finally {
     await stopServer(server);

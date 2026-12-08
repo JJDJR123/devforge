@@ -165,6 +165,10 @@ function isUuid(value) {
   return UUID_RE.test(String(value || ''));
 }
 
+function validCardId(source, id) {
+  return source === 'project' ? /^[a-z0-9][a-z0-9_-]{0,127}$/i.test(id) : isUuid(id);
+}
+
 function pageSearchText(id) {
   const row = db.prepare('SELECT search_text FROM pages WHERE id = ?').get(id);
   return row?.search_text || '';
@@ -178,7 +182,7 @@ function normalizePick(raw, index) {
   if (!raw || typeof raw !== 'object') return null;
   const source = String(raw.source || '');
   const id = String(raw.id || '');
-  if (!SOURCES.has(source) || !isUuid(id)) return null;
+  if (!SOURCES.has(source) || !validCardId(source, id)) return null;
   return {
     source,
     id,
@@ -224,12 +228,9 @@ function normalizeSections(input) {
 
 function normalizeContent(source) {
   const picks = Array.isArray(source.picks)
-    ? source.picks.map(normalizePick).filter(Boolean).slice(0, 80)
+    ? source.picks.map(normalizePick).filter(Boolean)
     : [];
-  const customCards = Array.isArray(source.customs) ? source.customs.map(normalizeCustom).filter(Boolean) : [];
-  const customs = customCards.filter((card) => card.id !== COMBAT_LAB_ID).slice(0, 40);
-  const combatLab = customCards.find((card) => card.id === COMBAT_LAB_ID);
-  if (combatLab) customs.push(combatLab);
+  const customs = Array.isArray(source.customs) ? source.customs.map(normalizeCustom).filter(Boolean) : [];
   return {
     combatLabInitialized: source.combatLabInitialized === true,
     name: cleanLine(source.name, 40, DEFAULT_RESUME.name),
@@ -240,7 +241,7 @@ function normalizeContent(source) {
     heroCover: cleanCoverUrl(source.heroCover),
     libraryIntro: cleanLine(source.libraryIntro, 160, '浏览游戏拆解、Godot 笔记和数值模型。'),
     sections: normalizeSections(source.sections),
-    facts: (Array.isArray(source.facts) ? source.facts : RESUME_FACTS).slice(0, 24).map((fact) => ({
+    facts: (Array.isArray(source.facts) ? source.facts : RESUME_FACTS).map((fact) => ({
       when: cleanLine(fact?.when, 40), title: cleanLine(fact?.title, 100), detail: cleanMultiline(fact?.detail, 320),
     })).filter((fact) => fact.title),
     picks,
@@ -266,7 +267,7 @@ function readResume() {
   const legacy = normalizeContent({ ...DEFAULT_RESUME, ...stored });
   return {
     schema: 1, published, revision: 0, publishedAt: null,
-    draft: initializeCombatLab({ ...legacy, customs: [normalizeCustom(RPG, 0), ...legacy.customs.filter((card) => card.id !== RPG_ID)].slice(0, 40) }),
+    draft: initializeCombatLab({ ...legacy, customs: [normalizeCustom(RPG, 0), ...legacy.customs.filter((card) => card.id !== RPG_ID)] }),
     live: published ? initializeCombatLab(legacy) : null,
   };
 }
@@ -483,7 +484,7 @@ export function getPublicResume(preview = false) {
 
 export function getPublicResumeCard(source, id, preview = false) {
   if (!SOURCES.has(source) && source !== 'custom') return null;
-  if (!isUuid(id)) return null;
+  if (!validCardId(source, id)) return null;
   const settings = viewSettings(preview);
   if (!settings) return null;
   const card = buildPublicCards(settings, { publishAssets: !preview }).find((item) => item.source === source && item.id === id);
