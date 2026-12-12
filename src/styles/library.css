@@ -1,0 +1,65 @@
+.library-shell .library-drawer { display:none }
+.library-shell.sidebar-open .library-drawer { position:fixed; inset:0 auto 0 0; z-index:110; width:min(375px,92vw); display:flex; flex-direction:column; background:var(--bg-soft); overflow:auto }
+.library-shell .sidebar-scrim { display:block; position:fixed; inset:0; z-index:109; background:#231c154f }
+.library-drawer .sidebar.public-sidebar { position:static; transform:none; width:100%; height:auto; min-height:330px; flex:1; visibility:visible }
+.library-drawer .topbar.public-topbar { position:static; display:flex; flex-direction:column-reverse; align-items:stretch; height:auto; flex:none; padding:16px; gap:12px }
+.library-drawer .public-topbar .topbar-left,.library-drawer .public-topbar .topbar-search { display:none }
+.library-drawer .public-topbar .public-topnav,.library-drawer .public-member-actions,.library-drawer .public-topbar .topbar-right { display:flex; flex-wrap:wrap; overflow:visible; height:auto; flex:auto; gap:6px }
+.library-drawer .sidebar-close { display:flex }
+.library-page { width:min(91%,1350px); margin:auto; padding-bottom:44px; font-family:var(--font-display); color:var(--text) }
+.library-page .library-mast,.library-mast h1,.library-mast nav,.library-mast button,.library-lead nav { display:flex; align-items:center }
+.library-mast { min-height:86px; justify-content:space-between; border-bottom:1px solid var(--line-strong); gap:16px }
+.library-mast h1 { margin:0; gap:16px; font:600 clamp(25px,2.45vw,38px)/1.25 var(--font-display) }
+.library-mast h1 span { background:#992e1a; color:#f9ecd6; font-weight:400; padding:.08em .14em; border-radius:3px; line-height:1.1; transform:rotate(-2deg) }
+.library-mast nav { gap:clamp(15px,3vw,54px) }
+.library-mast button,.library-lead button { font:inherit; color:inherit; text-align:left; gap:9px; padding:0; min-height:44px }
+.library-mast button { font-size:clamp(16px,1.35vw,22px) }
+.library-page button:hover,.library-page .home-module-card:hover strong { color:var(--accent) }
+.library-page .home-feature { display:block; border:0; border-radius:0; background:none; margin:0; isolation:isolate; overflow:visible }
+.library-page .home-feature-bg,.library-page .home-feature-veil { inset:0 calc(50% - 50vw) 0 0; mask-image:linear-gradient(90deg,transparent 28%,#0002 42%,black 58%); pointer-events:none }
+.library-page .home-feature-bg { background-repeat:no-repeat; background-size:cover; }
+[data-preset="paper"] .library-page .home-feature-bg { mix-blend-mode:multiply; filter:contrast(1.26) }
+.library-lead { position:relative; width:43%; padding:clamp(46px,4.4vw,72px) 0 clamp(24px,3vw,52px); font-size:clamp(17px,1.35vw,21px) }
+.library-lead>span,.library-lead .library-read { color:var(--accent) }
+.library-lead h2 { font:600 clamp(34px,3.7vw,58px)/1.26 var(--font-display); margin:20px 0 16px; text-wrap:balance; overflow-wrap:anywhere }
+.library-lead h2 button { text-wrap:balance; letter-spacing:.01em }
+.library-lead p { margin:0 0 10px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; line-height:1.8; min-height:3.6em; color:var(--text-soft) }
+.library-lead nav { margin:18px 0 0 -10px; gap:16px; font:16px Georgia,serif }
+.library-lead nav button { width:44px; text-align:center; font-size:25px }
+.library-index { display:grid; grid-template-columns:minmax(0, .57fr) minmax(0,1fr); gap:6%; border-top:1px solid var(--line-strong); padding:30px 0 36px }
+.library-index>:only-child { grid-column:1/-1 }
+.library-index .home-modules-section,.library-index .project-showcase,.library-index .home-section-head,.library-index .fd-section-head { margin:0; padding:0; border:none; background:none }
+.library-index .home-section-head h2,.library-index .fd-section-head h2,.library-page .library-recent h2 { font:600 clamp(25px,2.1vw,34px)/1.4 var(--font-display); margin:0 0 20px }
+.library-index .home-modules-track { display:block; counter-reset:module; padding:0 }
+.library-index .home-module-card { display:flex; flex-flow:row nowrap; align-items:center; width:100%; min-height:0; height:auto; padding:16px 0; gap:16px; background:none; border:none; border-bottom:1px solid var(--line); border-radius:0; transform:none; box-shadow:none; counter-increment:module }
+.library-index .home-module-card:before { content:counter(module,decimal-leading-zero); color:var(--accent); font:italic 17px Georgia,serif }
+.library-index .home-module-card strong { flex:1; font-size:clamp(17px,1.4vw,22px); text-align:left }
+.library-index .home-module-card>span:not(.home-module-icon) { font:15px var(--font-display); margin:0; color:var(--muted); max-width:44%; white-space:normal }
+.library-index .home-module-card :is(.home-module-icon,em,i),.library-index .fd-eyebrow,.library-index .project-kind,.library-index .project-card-title svg { display:none }
+.library-index .project-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:26px 22px }
+.library-index .project-card,.library-index .project-card:hover { border:0; border-radius:0; background:none; box-shadow:none; transform:none }
+.library-index .project-cover { border-radius:3px; aspect-ratio:16/9 }
+.library-index .project-card-body { padding:10px 0 0 }
+.library-index .project-card-title h3 { font:500 20px/1.45 var(--font-display) }
+.library-index .project-card-body p { font-size:14px; min-height:0; line-height:1.65; font-family:var(--font-display) }
+.library-index .project-open-link { font:15px var(--font-display) }
+.library-page .library-recent button { font:17px var(--font-display) }
+@media(max-width:820px){
+ .library-index { grid-template-columns:1fr; gap:32px }
+ .library-lead { width:55% }
+ .library-page .home-feature-bg,.library-page .home-feature-veil { mask-image:linear-gradient(90deg,transparent 34%,black 72%) }
+}
+@media(max-width:640px){
+ .library-mast { min-height:66px; gap:6px }
+ .library-mast h1 { font-size:clamp(16px,4.8vw,24px); gap:6px }
+ .library-mast nav { gap:clamp(7px,2.6vw,15px) }
+ .library-mast button { font-size:14px; white-space:nowrap }
+ .library-mast button span { display:none }
+ .library-lead { width:100%; padding:108px 0 16px; font-size:16px }
+ .library-lead h2 { max-width:90%; font-size:32px; margin:14px 0 }
+ .library-lead nav { margin-top:6px }
+ .library-page .home-feature-bg,.library-page .home-feature-veil { inset:0 -5% auto -5%; height:152px; mask-image:linear-gradient(black 58%,transparent) }
+ .library-index { padding-top:22px }
+ .library-index .home-module-card { padding:12px 0 }
+ .library-index .project-grid { grid-template-columns:1fr }
+}

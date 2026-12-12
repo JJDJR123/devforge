@@ -53,6 +53,7 @@ export function HomeFeatureCard({ pages, home, mode, onNavigate }: Props) {
   }
 
   function goTo(next: number) {
+    if (mode === 'public') { setIndex(next); return; }
     if (flipping || next === index) return;
     setFlipping(true);
     window.setTimeout(() => {
@@ -61,6 +62,11 @@ export function HomeFeatureCard({ pages, home, mode, onNavigate }: Props) {
     }, 260);
   }
 
+  // Keep a numbered game title together with its sequel number.
+  const titleParts = current.title.match(/^(.{2,10}?\d+)([\u4e00-\u9fff].{2,9})$/);
+  const excerpt = details[current.id]?.excerpt || '';
+  const summary = excerpt.replace(/^(?:游戏对象|拆解对象)[：:][^。]+。\s*/, '')
+    .replace(/^游戏类型[：:][^。]*?游戏介绍[：:]/, '') || excerpt;
   const previous = selected[(index - 1 + selected.length) % selected.length];
   const next = selected[(index + 1) % selected.length];
   const crop = home.backgroundCrop || { x: 50, y: 50, zoom: 1 };
@@ -83,6 +89,19 @@ export function HomeFeatureCard({ pages, home, mode, onNavigate }: Props) {
       {home.backgroundUrl && backgroundOverlay > 0 ? (
         <div className="home-feature-veil" style={{ backgroundColor: `rgba(24,18,12,${backgroundOverlay / 100})` }} />
       ) : null}
+      {mode === 'public' ? <div className="library-lead">
+        <span>精选文章</span>
+        <div aria-live="polite">
+          <h2><button onClick={() => onNavigate('/page/' + current.id)}>{titleParts ? <>{titleParts[1]}<br />{titleParts[2]}</> : current.title}</button></h2>
+          <p>{summary}</p>
+        </div>
+        <button className="library-read" onClick={() => onNavigate('/page/' + current.id)}>阅读全文 →</button>
+        {selected.length > 1 && <nav aria-label="切换精选文章">
+          <button onClick={() => move(-1)} aria-label="上一篇">←</button>
+          <span>{String(index+1).padStart(2,'0')} &nbsp;/&nbsp; {String(selected.length).padStart(2,'0')}</span>
+          <button onClick={() => move(1)} aria-label="下一篇">→</button>
+        </nav>}
+      </div> : <>
       <div className="home-feature-preview">
         <div className="home-page-stack">
           {selected.length > 1 && <button type="button" className="home-page-side" onClick={() => goTo((index - 1 + selected.length) % selected.length)} aria-label="上一页">
@@ -110,6 +129,7 @@ export function HomeFeatureCard({ pages, home, mode, onNavigate }: Props) {
           <time dateTime={current.updatedAt}>更新于 {new Date(current.updatedAt).toLocaleDateString('zh-CN')}</time>
         </div>
       </div>
+      </>}
     </article>
   );
 }

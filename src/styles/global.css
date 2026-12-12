@@ -79,9 +79,9 @@
 }
 
 [data-preset="paper"] {
-  --bg: #f7f5ee;
-  --bg-soft: #eeeae0;
-  --surface: #fcfbf7;
+  --bg: #eee3d0;
+  --bg-soft: #e7dac4;
+  --surface: #f5ecdc;
   --surface-2: #f5ecdc;
   --surface-3: #eadfcd;
   --surface-4: #ddceb9;

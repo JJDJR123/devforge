@@ -32,7 +32,7 @@ export function ProjectShowcase({ admin = false }: { admin?: boolean }) {
       <div className="fd-section-head">
         <div>
           <span className="fd-eyebrow">PROJECTS / 我的小项目</span>
-          <h2>游戏、Demo 和概念图</h2>
+          <h2>{admin ? '游戏、Demo 和概念图' : '我的小项目'}</h2>
         </div>
         {admin ? (
           <Link className="fd-text-link" to="/projects"><Plus size={14} /> 管理小项目</Link>

@@ -56,6 +56,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
   const navigate = useNavigate();
   const { logout, user } = useApp();
   const [data, setData] = useState<PublicBootstrap | null>(null);
+  const library = /^\/(library\/?)?$/.test(location.pathname);
   const isPlanning = location.pathname.startsWith('/planning');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -212,19 +213,12 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
     navigate('/admin');
   }
 
-  return (
-    <div className={cn('app-shell public-shell', sidebarOpen && 'sidebar-open', isPlanning && 'planning-mode')}>
-      <PublicSidebar
-        data={data}
-        member={member}
-        expanded={expanded}
-        onToggle={toggleExpanded}
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-      />
-      {sidebarOpen ? <button type="button" className="sidebar-scrim" onClick={() => setSidebarOpen(false)} aria-label="关闭侧栏" /> : null}
+  function openDirectory() {
+    setSidebarOpen(true);
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.library-drawer .sidebar-close')?.focus());
+  }
 
-      <div className="app-main">
+  const topbar = (
         <header className="topbar public-topbar">
           <div className="topbar-left">
             <button type="button" className="icon-btn topbar-menu" onClick={() => setSidebarOpen((value) => !value)} aria-label="打开侧栏">
@@ -259,6 +253,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
                 type="button"
                 className="public-topnav-item"
                 onClick={() => {
+                  setSidebarOpen(false);
                   setUpdatesOpen(true);
                   setUpdateUnread(false);
                   markUpdatesSeen('reader');
@@ -271,7 +266,7 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
             ) : null}
           </nav>
 
-          <button type="button" className="topbar-search" onClick={() => setSearchOpen(true)}>
+          <button type="button" className="topbar-search" onClick={() => {setSidebarOpen(false); setSearchOpen(true);}}>
             <Search size={15} />
             <span>搜索公开内容</span>
             <kbd>{searchShortcut}</kbd>
@@ -311,16 +306,36 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
             )}
           </div>
         </header>
+  );
+
+  return (
+    <div className={cn('app-shell public-shell', library && 'library-shell', sidebarOpen && 'sidebar-open', isPlanning && 'planning-mode')}>
+      <div className={library ? 'library-drawer' : undefined} style={library ? undefined : {display:'contents'}}
+        onKeyDown={e => { if (e.key === 'Escape') setSidebarOpen(false); }}>
+      {library && topbar}
+      <PublicSidebar
+        data={data}
+        member={member}
+        expanded={expanded}
+        onToggle={toggleExpanded}
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+      </div>
+      {sidebarOpen ? <button type="button" className="sidebar-scrim" onClick={() => setSidebarOpen(false)} aria-label="关闭侧栏" /> : null}
+
+      <div className="app-main">
+        {!library && topbar}
 
         <main className="app-view" key={location.pathname}>
           <Routes>
             <Route
               path="/"
-              element={<MemberHome data={data} guest={!member} />}
+              element={<MemberHome onMenu={openDirectory} onSearch={() => setSearchOpen(true)} data={data} guest={!member} />}
             />
             <Route
               path="/library"
-              element={<MemberHome data={data} guest={!member} />}
+              element={<MemberHome onMenu={openDirectory} onSearch={() => setSearchOpen(true)} data={data} guest={!member} />}
             />
             <Route path="/planning" element={<PlanningWorkspace guest={!member} />} />
             <Route path="/planning/numeric" element={<NumericWorkbench guest={!member} />} />
