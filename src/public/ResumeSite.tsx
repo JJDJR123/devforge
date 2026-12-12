@@ -11,15 +11,15 @@ type OpenResume = ResumePublic & {
   facts: ResumeFact[];
   cards: ResumeCard[];
 };
-import { getErrorMessage } from '../utils';
+import { firstImageUrl, getErrorMessage } from '../utils';
 import '../styles/resume.css';
 
 const PAPER_THEME = {
   ...THEME_DEFAULTS,
   preset: 'paper',
   accent: '#a93226',
-  radius: 28,
-  fontScale: 92,
+  radius: 6,
+  fontScale: 100,
 };
 
 function usePaperResumeTheme() {
@@ -54,16 +54,17 @@ function returnToAdmin(section = '') {
 
 function ResumeFrame({
   name,
-  role,
+  sections,
   isolated,
   children,
 }: {
   name: string;
-  role: string;
+  sections: ResumePublic['sections'];
   isolated: boolean;
   children: ReactNode;
 }) {
   usePaperResumeTheme();
+  const overview = useLocation().pathname.replace(/\/$/, '') === '/resume';
 
   return (
     <div className="resume-site">
@@ -74,8 +75,10 @@ function ResumeFrame({
         </Link>
         <div className="resume-actions">
           {isolated ? <span className="resume-chip">仅管理员预览</span> : null}
-          {role ? <span className="resume-chip">{role}</span> : null}
-          <Link className="resume-btn primary" to="/library">大千图书馆</Link>
+          {overview && sections?.filter(({ id }) => id === 'works' || id === 'experience').map(({ id, title }) => (
+            <a className="resume-jump" key={id} href={'#' + id}>{title}</a>
+          ))}
+          <Link className="resume-library" to="/library">大千图书馆</Link>
           {isolated ? (
             <button type="button" className="resume-btn ghost" onClick={() => returnToAdmin()}>返回后台</button>
           ) : null}
@@ -91,13 +94,13 @@ function RoleChip({ typeLabel, roleLabel }: { typeLabel: string; roleLabel: stri
   return <span className="resume-chip muted">{roleLabel}</span>;
 }
 
-function Cover({ card, large = false }: { card: Pick<ResumeCard, 'coverUrl' | 'glyph' | 'tone' | 'title'>; large?: boolean }) {
+function Cover({ card, large = false }: { card: Pick<ResumeCard, 'coverUrl' | 'glyph' | 'tone' | 'title' | 'focus'>; large?: boolean }) {
   const [failed, setFailed] = useState(false);
   const showImage = Boolean(card.coverUrl) && !failed;
   return (
     <div className={`resume-cover ${card.tone}${large ? ' resume-detail-cover' : ''}`}>
       {showImage
-        ? <img src={card.coverUrl} alt="" onError={() => setFailed(true)} />
+        ? <img style={{ objectPosition: '50% ' + (card.focus ?? 50) + '%' }} src={card.coverUrl} alt="" onError={() => setFailed(true)} />
         : <span className="glyph">{card.glyph}</span>}
     </div>
   );
@@ -107,6 +110,55 @@ function EditSection({ id, preview }: { id: string; preview: boolean }) {
   return preview ? <button className="resume-btn ghost" type="button" onClick={() => returnToAdmin(id)}>编辑此区块</button> : null;
 }
 
+function AccessLink({ profile }: { profile: ResumeProfile }) {
+  const [message, setMessage] = useState('');
+  if (!profile.portfolioUrl) return null;
+  const code = profile.accessCode;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code || '');
+      setMessage('已复制');
+    } catch {
+      setMessage('请手动复制');
+    }
+  }
+  return <div className="resume-archive">
+    <a href={profile.portfolioUrl} target="_blank" rel="noopener noreferrer">完整作品集 ↗</a>
+    {code && <button type="button" onClick={copy} aria-live="polite">提取码 {code} · {message || '复制'}</button>}
+  </div>;
+}
+
+function WorkLinks({ card, preview, featured = false }: { card: ResumeCard; preview: boolean; featured?: boolean }) {
+  const detail = '/resume/' + card.source + '/' + card.id + (preview ? '?preview=1' : '');
+  const play = card.entryUrl && card.action !== 'detail' && (card.section !== 'works' || card.action === 'play' || featured);
+  if (card.source === 'portfolio' && card.action === 'download') {
+    return <a className="resume-btn primary" href={'/api/works/' + card.id + '/download'}>下载作品 ↓</a>;
+  }
+  return <>
+    {play && <Link className="resume-btn primary" reloadDocument={card.section === 'demos' || card.entryUrl.startsWith('/games/') || card.entryUrl.startsWith('/games-static/')} to={card.entryUrl}>
+      {featured ? '试玩' + card.title + ' ↗' : card.section === 'demos' ? '打开 Demo' : '立即试玩'}
+    </Link>}
+    {(!featured || !play) && <Link className={featured ? 'resume-btn primary' : 'resume-read'} to={detail}>{card.source === 'page' ? '阅读全文 →' : '查看详情 →'}</Link>}
+  </>;
+}
+
+function Experience({ detail }: { detail: string }) {
+  const lines = detail.trim().replace(/^-\s+/, '').split(/\n+|\s+-\s+(?=[^｜]{1,12}｜)/);
+  return <>{lines.map((line, i) => {
+    const split = line.indexOf('｜');
+    return <p key={i}>{split > 0 && split < 13 ? <><b>{line.slice(0, split)}</b>{line.slice(split + 1)}</> : line}</p>;
+  })}</>;
+}
+
+function summary(card: ResumeCard) {
+  if (['站内小项目。', '自定义简历条目。', '站内笔记。'].includes(card.blurb)) return '';
+  const text = card.blurb.startsWith(card.title) ? card.blurb.slice(card.title.length).trim() : card.blurb;
+  if (card.source !== 'page' || !text.endsWith('…')) return text;
+  const last = text.lastIndexOf('。');
+  if (last > 14) return text.slice(0, last + 1);
+  return text.split(/\s+(?:游戏名|发行商|开发组)[：:]/)[0];
+}
+
 function ResumeOverview({ data, preview }: { data: OpenResume; preview: boolean }) {
   useEffect(() => {
     const previous = document.title;
@@ -114,20 +166,36 @@ function ResumeOverview({ data, preview }: { data: OpenResume; preview: boolean 
     return () => { document.title = previous; };
   }, [data.profile.name]);
 
+  const { profile, cards } = data;
+  const automatic = !profile.featuredKey || profile.featuredKey === 'auto';
+  const featured = automatic
+    ? cards.find((card) => card.section === 'demos' && card.entryUrl) || cards.find((card) => card.section === 'prototypes' && card.entryUrl)
+    : cards.find((card) => card.source + ':' + card.id === profile.featuredKey);
+  const combat = featured?.entryUrl === '/games-static/combat-lab/index.html';
+  const headline = profile.headline || (combat ? '一刀挥出去，\n手感差在哪？' : featured?.title || profile.name);
+  const image = profile.heroCover || featured?.coverUrl;
+  const label = profile.role || (combat ? '战斗手感　/　可玩原型' : data.sections?.find((section) => section.id === featured?.section)?.title);
+
   return (
     <main className="resume-wrap">
       <section className="resume-hero" id="hero">
         <div>
-          <h1>{data.profile.name}{data.profile.role ? <span>{data.profile.role}</span> : null}</h1>
-          {data.profile.tagline ? <p className="resume-role">{data.profile.tagline}</p> : null}
-          {data.profile.bio ? <p className="resume-bio">{data.profile.bio}</p> : null}
-          {data.profile.achievement ? <p className="resume-achievement">{data.profile.achievement}</p> : null}
+          {label && <div className="folio-label">{label}</div>}
+          <h1>{headline}</h1>
+          {profile.tagline && <p className="resume-role">{profile.tagline}</p>}
+          {(profile.bio || featured) && <p className="resume-bio">{profile.bio || (featured && summary(featured))}</p>}
+          {profile.achievement && <p className="resume-achievement">{profile.achievement}</p>}
           <div className="resume-actions">
-            {data.cards.some((card) => card.section === 'works') ? <a className="resume-btn primary" href="#works">查看代表作品</a> : null}
+            {featured ? <WorkLinks card={featured} preview={preview} featured /> :
+              cards.some((card) => card.section === 'works') && <a className="resume-btn primary" href="#works">查看代表作品</a>}
+            <AccessLink profile={profile} />
             <EditSection id="hero" preview={preview} />
           </div>
         </div>
-        {data.profile.heroCover ? <img className="resume-hero-cover" src={data.profile.heroCover} alt="" /> : null}
+        {image && <figure className="folio-plate">
+          <img className="resume-hero-cover" src={image} alt={featured?.title || profile.name} />
+          {featured && <figcaption><span>{featured.title}</span><Link to={'/resume/' + featured.source + '/' + featured.id + (preview ? '?preview=1' : '')}>作品详情 →</Link></figcaption>}
+        </figure>}
       </section>
 
       {data.sections?.map((section) => {
@@ -148,7 +216,7 @@ function ResumeOverview({ data, preview }: { data: OpenResume; preview: boolean 
                 {data.facts.map((fact, index) => (
                   <div className="resume-tl" key={index}>
                     <div className="resume-when">{fact.when}</div>
-                    <div><strong>{fact.title}</strong>{fact.detail ? <span>{fact.detail}</span> : null}</div>
+                    <div><strong>{fact.title}</strong>{fact.detail ? <Experience detail={fact.detail} /> : null}</div>
                   </div>
                 ))}
               </div>
@@ -156,15 +224,13 @@ function ResumeOverview({ data, preview }: { data: OpenResume; preview: boolean 
               <div className={'resume-cards resume-cards-' + section.id}>
                 {cards.map((card) => (
                   <article key={card.source + ':' + card.id} className="resume-card">
-                    <Cover card={card} />
+                    {(card.layout === 'cover' || (card.layout !== 'text' && section.id !== 'works')) && <Cover card={card} />}
                     <div className="resume-card-body">
+                      <span className="folio-label">{card.roleLabel || card.typeLabel}</span>
                       <h3>{card.title}</h3>
-                      <p>{card.blurb}</p>
+                      {summary(card) && <p>{summary(card)}</p>}
                       <div className="resume-actions">
-                        {card.entryUrl && (section.id === 'prototypes' || section.id === 'demos') ? (
-                          <Link className="resume-btn primary" to={card.entryUrl} reloadDocument={section.id === 'demos'}>{section.id === 'demos' ? '打开 Demo' : '立即试玩'}</Link>
-                        ) : null}
-                        <Link to={'/resume/' + card.source + '/' + card.id + (preview ? '?preview=1' : '')}>查看详情 →</Link>
+                        <WorkLinks card={card} preview={preview} />
                       </div>
                     </div>
                   </article>
@@ -241,20 +307,20 @@ function ResumeDetailView({ profileName, preview }: { profileName: string; previ
         <Link className="resume-btn ghost" to={preview ? "/resume?preview=1" : "/resume"}>← 返回简历概览</Link>
       </div>
       <section className="resume-detail-hero">
-        <Cover card={card} large />
+        {card.coverUrl && firstImageUrl(card.blocks) !== card.coverUrl && <Cover card={card} large />}
         <div>
           <div className="resume-card-meta">
             <span className="resume-chip muted">{card.typeLabel}</span>
             <RoleChip typeLabel={card.typeLabel} roleLabel={card.roleLabel} />
           </div>
           <h1>{card.title}</h1>
-          <p className="resume-bio">{card.blurb}</p>
+          {summary(card) && <p className="resume-bio">{summary(card)}</p>}
         </div>
       </section>
       <article className="resume-prose">
         {card.source === 'page' && card.blocks.length ? (
           <>
-            <h3>笔记正文</h3>
+
             <div className="resume-editor">
               <PublicBlockEditor
                 blocks={card.blocks}
@@ -274,7 +340,7 @@ function ResumeDetailView({ profileName, preview }: { profileName: string; previ
         {card.source === 'portfolio' ? (
           <>
             <h3>作品文件</h3>
-            <p>这是站内作品集里的文件，作为作品卡放在这里，不是联系入口。</p>
+
             {card.downloadUrl ? (
               <p><a href={card.downloadUrl}>{card.fileName ? `下载作品文件（${card.fileName}）` : '下载作品文件'}</a></p>
             ) : null}
@@ -296,6 +362,7 @@ export function ResumeSite() {
   const { user } = useApp();
   const location = useLocation();
   const preview = user?.role === 'admin' && new URLSearchParams(location.search).get('preview') === '1';
+  const [compact, setCompact] = useState(false);
   const [data, setData] = useState<ResumePublic | null>(null);
   const [error, setError] = useState('');
 
@@ -336,12 +403,17 @@ export function ResumeSite() {
   const resume: OpenResume = data as OpenResume;
 
   return (
-    <ResumeFrame name={resume.profile.name} role={resume.profile.role} isolated={preview}>
+    <>
+      {preview && <button type="button" className="folio-viewport" onClick={() => setCompact(!compact)}>{compact ? '桌面预览' : '手机预览'}</button>}
+      <div className={preview && compact ? 'folio-compact' : undefined}>
+    <ResumeFrame name={resume.profile.name} sections={resume.sections?.filter(({ id }) => id === 'experience' ? resume.facts.length : resume.cards.some((card) => card.section === id))} isolated={preview}>
       <Routes>
         <Route path="/resume" element={<ResumeOverview data={resume} preview={preview} />} />
         <Route path="/resume/:source/:id" element={<ResumeDetailView profileName={resume.profile.name} preview={preview} />} />
         <Route path="*" element={<Navigate to={preview ? "/resume?preview=1" : "/resume"} replace />} />
       </Routes>
     </ResumeFrame>
+      </div>
+    </>
   );
 }

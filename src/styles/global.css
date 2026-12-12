@@ -79,16 +79,16 @@
 }
 
 [data-preset="paper"] {
-  --bg: #f1e8d8;
-  --bg-soft: #ece1cf;
-  --surface: #fbf6e9;
+  --bg: #f7f5ee;
+  --bg-soft: #eeeae0;
+  --surface: #fcfbf7;
   --surface-2: #f5ecdc;
   --surface-3: #eadfcd;
   --surface-4: #ddceb9;
-  --text: #211c16;
+  --text: #242723;
   --text-soft: #453b2f;
-  --muted: #756655;
-  --faint: #9a8870;
+  --muted: #595b53;
+  --faint: #70695f;
   --line: rgba(72, 55, 35, 0.16);
   --line-strong: rgba(72, 55, 35, 0.28);
   --accent: #a93226;

@@ -1,22 +1,22 @@
 .resume-site,
 .hiring-page {
-  --paper: #f1e8d8;
-  --paper-deep: #e8dcc8;
-  --paper-card: #f7f0e4;
-  --ink: #2a2118;
-  --ink-soft: #5c4f42;
-  --ink-mute: #8a7b6a;
-  --brick: #a93226;
+  --paper: #f7f5ee;
+  --paper-deep: #ece8dd;
+  --paper-card: #fcfbf7;
+  --ink: #242723;
+  --ink-soft: #50554d;
+  --ink-mute: #64695e;
+  --brick: #9e3023;
   --brick-soft: #c45a4a;
   --line: rgba(42, 33, 24, 0.12);
   --shadow: 0 10px 28px rgba(42, 33, 24, 0.08);
-  --radius: 28px;
-  --radius-sm: 16px;
+  --radius: 6px;
+  --radius-sm: 4px;
   --font-ui: "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
   --font-display: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
   color: var(--ink);
   font-family: var(--font-ui);
-  font-size: 14.72px;
+  font-size: 16px;
   line-height: 1.55;
 }
 
@@ -43,8 +43,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 28px;
-  background: rgba(241, 232, 216, 0.92);
+  padding: 19px max(5%, (100% - 1180px) / 2);
+  background: rgba(247, 245, 238, 0.95);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
@@ -65,7 +65,8 @@
 .resume-mark {
   width: 28px;
   height: 28px;
-  border-radius: 50%;
+  border-radius: 3px;
+  transform: rotate(-4deg);
   background: var(--brick);
   color: #fff;
   display: grid;
@@ -82,7 +83,7 @@
   justify-content: center;
   gap: 6px;
   padding: 8px 16px;
-  border-radius: 999px;
+  border-radius: 4px;
   border: 1px solid var(--line);
   background: var(--paper-card);
   color: var(--ink);
@@ -137,18 +138,18 @@
 
 .resume-hero:has(.resume-hero-cover) {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 41fr) minmax(0, 59fr);
   align-items: center;
-  gap: 28px;
+  gap: 5%;
 }
 
 .resume-hero h1 span { display: block; }
-.resume-hero-cover { display: block; width: 100%; max-height: 320px; object-fit: cover; border-radius: 16px; }
+.resume-hero-cover { display: block; width: 100%; max-height: 470px; object-fit: contain; border-radius: 5px; }
 .resume-achievement { margin: 14px 0; font-weight: 600; }
 .resume-hero .resume-actions { margin-top: 18px; }
 .resume-home-section { margin-top: 40px; scroll-margin-top: 90px; }
 .resume-home-section .resume-timeline { margin-top: 0; }
-.resume-cards-works .resume-card:first-child { grid-column: span 2; }
+
 .resume-card .resume-actions { justify-content: flex-start; }
 .hire-editor { border: 0; padding: 0; min-inline-size: 0; }
 .hire-panel[id], .hire-new[id], .hire-section-settings[id] { scroll-margin-top: 90px; }
@@ -157,13 +158,13 @@
 
 @media (max-width: 680px) {
   .resume-hero:has(.resume-hero-cover) { grid-template-columns: minmax(0, 1fr); }
-  .resume-cards-works .resume-card:first-child { grid-column: auto; }
+
 }
 
 .resume-wrap {
-  width: min(1080px, calc(100% - 48px));
+  width: min(1180px, 90%);
   margin: 0 auto;
-  padding: 28px 0 64px;
+  padding: 0 0 48px;
 }
 
 .resume-kicker {
@@ -215,6 +216,7 @@
   gap: 18px;
 }
 
+.resume-cards-works { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .resume-card {
   display: flex;
   flex-direction: column;
@@ -237,7 +239,7 @@
 }
 
 .resume-cover {
-  height: 148px;
+  aspect-ratio: 16 / 9;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -310,7 +312,7 @@
 }
 
 .resume-detail-cover {
-  height: 280px;
+  max-height: 360px;
   border-radius: var(--radius);
   border: 1px solid var(--line);
 }
@@ -346,7 +348,7 @@
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
-.hiring-page { padding: 8px 8px 48px; max-width: 980px; }
+.hiring-page { padding: 8px 8px 48px; max-width: 1180px; margin: auto; }
 .hiring-page h1 { font-size: 1.7em; margin: 0 0 6px; }
 .hiring-lead { color: var(--ink-soft); margin: 0 0 22px; }
 
@@ -538,9 +540,96 @@ button.hire-work-toggle:hover { background: var(--paper); }
 }
 @media (max-width: 720px) {
   .hire-grid { grid-template-columns: 1fr; }
-  .resume-wrap { width: min(1080px, calc(100% - 28px)); }
+  .resume-wrap { width: 90%; }
   .resume-topbar { padding: 12px 14px; }
 }
 @media (max-width: 640px) {
   .resume-cards { grid-template-columns: 1fr; }
 }
+
+/* 大千作品集 */
+.resume-site { overflow-wrap: anywhere; }
+.resume-site .resume-brand, .resume-topbar .resume-actions a, .resume-archive a { color: var(--ink); }
+.resume-topbar .resume-actions { gap: clamp(14px, 2.4vw, 36px); font-size: 15px; }
+.resume-topbar .resume-brand { font-size: 23px; flex-shrink: 0; }
+.resume-mark { width: 34px; height: 34px; }
+.resume-hero { padding: clamp(40px, 5vw, 78px) 0 0; }
+.resume-hero h1 { font-size: clamp(40px, 4.2vw, 66px); line-height: 1.23; white-space: pre-line; margin: 18px 0 24px; font-weight: 600; }
+.resume-hero .resume-bio { max-width: 29em; line-height: 1.95; }
+.resume-hero .resume-actions { gap: 24px; margin-top: 28px; }
+.resume-hero .resume-btn { padding: 13px 20px; }
+.resume-archive { display: grid; justify-items: start; gap: 2px; font-size: 15px; }
+.resume-archive button { color: var(--ink-soft); font-size: 13px; cursor: pointer; }
+.resume-archive button:hover { color: var(--brick); }
+.folio-label { color: var(--brick); font-size: 14px; font-weight: 600; letter-spacing: .08em; }
+.folio-plate { margin: 0; min-width: 0; }
+.folio-plate figcaption { display: flex; justify-content: space-between; gap: 15px; margin-top: 12px; font-size: 14px; color: var(--ink-soft); }
+.resume-home-section { border-top: 1px solid var(--ink); margin-top: 54px; }
+.resume-section-head { margin: 22px 0; }
+.resume-section-head h2 { font-size: 28px; font-weight: 600; }
+.resume-wrap .resume-cards { gap: 24px 34px; }
+.resume-home-section .resume-cards-works .resume-card:only-child { grid-column: 1 / -1; }
+.resume-card { min-width: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
+.resume-card-body { padding: 18px 0 0; align-items: start; gap: 10px; }
+.resume-card h3 { font-size: 23px; line-height: 1.45; }
+.resume-card p { font-size: 15px; line-height: 1.85; margin: 0; }
+.resume-card .resume-actions { margin-top: auto; padding-top: 6px; gap: 18px; font-size: 14px; }
+.resume-cover { position: relative; border-radius: 5px; width: 100%; }
+.resume-cover img { position: absolute; inset: 0; }
+.resume-cover:has(.glyph) { background: var(--paper-deep) url('/docs/decor/plum.png') right center / auto 95% no-repeat; }
+.resume-cover .glyph { justify-self: start; margin-left: 12%; color: var(--brick); font-size: 46px; }
+.resume-cards-prototypes .resume-card:only-child { grid-column: 1 / -1; display: grid; grid-template-columns: 36% 1fr; gap: 5%; align-items: center; }
+.resume-cards-prototypes .resume-card-body { padding: 0; }
+.resume-timeline { border: 0; padding: 0; background: transparent; }
+.resume-tl { padding: 18px 0; gap: 28px; }
+.resume-tl strong { font: 600 22px/1.5 var(--font-display); }
+.resume-tl p { margin: 12px 0; color: var(--ink-soft); font-size: 15px; line-height: 1.85; }
+.resume-tl b { color: var(--brick); margin-right: 1em; }
+.resume-wrap:has(.resume-detail-hero) { padding-top: 32px; max-width: 940px; }
+.resume-detail-hero { margin-block: 35px; align-items: center; }
+.resume-detail-hero > div:only-child { grid-column: 1 / -1; }
+.resume-detail-hero h1 { margin: 16px 0; }
+.resume-prose { max-width: 100%; line-height: 1.85; }
+.resume-editor .bn-editor { font-size: 16px; }
+.resume-home-section#library { position: relative; isolation: isolate; padding-bottom: 32px; }
+#library .resume-btn { margin-top: 18px; }
+.resume-home-section#library::after { content: ''; position: absolute; inset: 0 0 0 55%; background: url('/docs/decor/plum.png') right center / contain no-repeat; opacity: .55; z-index: -1; transform-origin: right center; }
+@media (prefers-reduced-motion: no-preference) {
+  .resume-home-section#library::after { animation: plum-breeze 9s ease-in-out infinite alternate; }
+  @keyframes plum-breeze { to { transform: rotate(-1.5deg); } }
+}
+.hiring-page .hire-panel, .hiring-page .hire-nav, .hiring-page .hire-work-row { border-radius: 6px; box-shadow: none; }
+.hiring-page .hire-field { font-size: 14px; }
+.hiring-page .hire-field :is(input,textarea,select) { font-size: 15px; min-height: 40px; }
+.hiring-page .hire-toolbar { background: var(--paper); border-radius: 6px; }
+.hiring-page .hire-work-toggle { padding: 16px; }
+.hiring-page .hire-section-header { margin-bottom: 22px; }
+@media (max-width: 850px) {
+  .resume-hero:has(.resume-hero-cover), .resume-cards-prototypes .resume-card:only-child { grid-template-columns: 1fr; gap: 26px; }
+  .resume-hero { padding-top: 34px; }
+  .resume-hero .resume-actions { gap: 16px; }
+  .resume-home-section { margin-top: 36px; }
+  .resume-topbar { padding: 14px 5%; flex-wrap: wrap; gap: 9px; }
+  .resume-topbar .resume-brand { font-size: 19px; }
+  .resume-topbar .resume-actions { font-size: 14px; gap: 12px; }
+  .resume-jump:first-of-type { display: none; }
+  .resume-topbar .resume-actions { flex-wrap: wrap; }
+  .resume-tl { gap: 8px; }
+  .resume-home-section#library::after { opacity: .17; }
+  .hiring-page .hire-field :is(input,textarea,select) { font-size: 16px; }
+}
+@media (max-width: 480px) {
+  .resume-hero .resume-btn { padding: 12px 14px; font-size: 14px; }
+  .resume-site:has(.resume-topbar .resume-chip) .resume-topbar { position: static; }
+  .resume-section-head h2 { font-size: 25px; }
+  .resume-card h3 { font-size: 21px; }
+}
+
+.folio-viewport { position: fixed; bottom: 18px; right: 20px; z-index: 50; padding: 10px 16px; border-radius: 4px; color: white; background: #242723; }
+.folio-compact { width: min(390px, 100%); margin: auto; box-shadow: 0 0 0 100vw #24272336; }
+.folio-compact .resume-hero, .folio-compact .resume-cards, .folio-compact .resume-tl, .folio-compact .resume-detail-hero, .folio-compact .resume-cards-prototypes .resume-card:only-child { grid-template-columns: 1fr; gap: 22px; }
+.folio-compact .resume-topbar { position: static; padding: 14px; flex-wrap: wrap; }
+.folio-compact .resume-topbar .resume-actions { gap: 10px; }
+.folio-compact .resume-hero h1 { font-size: 40px; }
+.folio-compact .resume-hero { padding-top: 34px; }
+.folio-compact .resume-hero .resume-actions { gap: 14px; }

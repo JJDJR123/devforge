@@ -221,7 +221,6 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
         onToggle={toggleExpanded}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        onOpenSearch={() => setSearchOpen(true)}
       />
       {sidebarOpen ? <button type="button" className="sidebar-scrim" onClick={() => setSidebarOpen(false)} aria-label="关闭侧栏" /> : null}
 
@@ -317,11 +316,11 @@ export function PublicApp({ preview = false, member = false, onExitGuest }: { pr
           <Routes>
             <Route
               path="/"
-              element={<MemberHome data={data} onOpenSearch={() => setSearchOpen(true)} guest={!member} />}
+              element={<MemberHome data={data} guest={!member} />}
             />
             <Route
               path="/library"
-              element={<MemberHome data={data} onOpenSearch={() => setSearchOpen(true)} guest={!member} />}
+              element={<MemberHome data={data} guest={!member} />}
             />
             <Route path="/planning" element={<PlanningWorkspace guest={!member} />} />
             <Route path="/planning/numeric" element={<NumericWorkbench guest={!member} />} />
@@ -372,7 +371,6 @@ function PublicSidebar({
   member,
   open,
   onClose,
-  onOpenSearch,
   expanded,
   onToggle,
 }: {
@@ -380,13 +378,11 @@ function PublicSidebar({
   member: boolean;
   open: boolean;
   onClose: () => void;
-  onOpenSearch: () => void;
   expanded: Set<string>;
   onToggle: (key: string) => void;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const searchShortcut = isApplePlatform() ? '⌘ K' : 'Ctrl K';
   const modules = useMemo(
     () => [...data.modules].sort((a, b) => a.sortOrder - b.sortOrder),
     [data.modules],
@@ -494,20 +490,6 @@ function PublicSidebar({
           <X size={18} />
         </button>
       </div>
-
-      <div className="public-side-label">
-        <span><Globe2 size={12} /> {member ? '成员学习舱' : '公开学习舱'}</span>
-        <em>{member ? 'MEMBER / READ ONLY' : 'GUEST / READ ONLY'}</em>
-      </div>
-
-      <div className="sidebar-actions">
-        <button type="button" className="search-box" onClick={onOpenSearch}>
-          <Search size={16} />
-          <span>搜索公开内容…</span>
-          <kbd>{searchShortcut}</kbd>
-        </button>
-      </div>
-
 
       <div className="sidebar-tree-head">
         <span>学习模块</span>

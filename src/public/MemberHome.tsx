@@ -1,27 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, BookOpen, Search, Sparkles } from 'lucide-react';
-import { api } from '../api';
-import type { Module, PublicBootstrap } from '../types';
-import { ModuleIconContent } from '../components/ModuleIcon';
+import type { PublicBootstrap } from '../types';
 import { ProjectShowcase } from '../components/ProjectShowcase';
 import { HomeFeatureCard } from '../components/HomeFeatureCard';
 import { FeaturedModulesRail } from '../components/FeaturedModulesRail';
-import { extractPlainText, firstImageUrl, formatNumber, formatRelativeTime, moduleTreeStats } from '../utils';
 import '../styles/forge-dashboard.css';
 
-type PageDetail = { excerpt: string; cover: string | null };
-
-function moduleIcon(module: Module) {
-  return (
-    <span className="fd-module-icon">
-      <ModuleIconContent module={module} />
-    </span>
-  );
-}
-
 /** Reader overview. Same information architecture as the admin Forge home, without write actions. */
-export function MemberHome({ data, onOpenSearch, guest = false }: { data: PublicBootstrap; onOpenSearch: () => void; guest?: boolean }) {
+export function MemberHome({ data, guest = false }: { data: PublicBootstrap; guest?: boolean }) {
   const navigate = useNavigate();
   const copy = data.site.copy || {
     publicTitle: '公开学习记录',
@@ -32,7 +18,6 @@ export function MemberHome({ data, onOpenSearch, guest = false }: { data: Public
     () => [...data.modules].sort((a, b) => a.sortOrder - b.sortOrder),
     [data.modules],
   );
-  const topModules = useMemo(() => modules.filter((module) => !module.parentId), [modules]);
   const home = data.site.home;
   const featurePages = (home.featurePageIds || [])
     .map((id) => data.pages.find((item) => item.id === id))
@@ -43,16 +28,10 @@ export function MemberHome({ data, onOpenSearch, guest = false }: { data: Public
     <div className="fd-dashboard">
       <header className="fd-head">
         <div>
-          <span className="fd-eyebrow"><Sparkles size={12} /> {guest ? 'GUEST / 公开工作台' : 'MEMBER / 成员工作台'}</span>
           <h1>{guest ? copy.publicTitle : '继续阅读。'}</h1>
           <p>{guest ? copy.publicDescription : '公开页面 · 成员只读空间 · 内容由管理员维护'}</p>
         </div>
-        <div className="fd-head-actions">
-          <button type="button" className="btn btn-ghost" onClick={onOpenSearch}>
-            <Search size={15} /> 搜索公开内容
-          </button>
-          <span className="public-topbar-badge"><Sparkles size={12} /> {guest ? '游客' : '成员'} · 只读</span>
-        </div>
+        {data.resumePublished && <button className="btn btn-ghost" onClick={() => navigate('/resume')}>返回作品集 ↗</button>}
       </header>
 
       {home ? <HomeFeatureCard pages={resolvedFeaturePages} home={home} mode="public" onNavigate={navigate} /> : null}
@@ -63,6 +42,12 @@ export function MemberHome({ data, onOpenSearch, guest = false }: { data: Public
 
       {data.site.sections?.projects ? <ProjectShowcase /> : null}
 
+      {data.recent.length > 0 && <section className="library-recent">
+        <h2>最近更新</h2>
+        {data.recent.map((page) => <button type="button" key={page.id} onClick={() => navigate('/page/' + page.id)}>
+          <span>{page.title}</span><time dateTime={page.updatedAt}>{new Date(page.updatedAt).toLocaleDateString('zh-CN')}</time>
+        </button>)}
+      </section>}
       <footer className="fd-footer">
         <span>{data.site.name} · {guest ? 'PUBLIC READ ONLY' : 'MEMBER READ ONLY'}</span>
         <span>{data.icp?.number ? (

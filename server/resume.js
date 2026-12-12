@@ -178,6 +178,25 @@ function workSection(value) {
   return value === 'demos' ? 'demos' : 'works';
 }
 
+function presentation(raw) {
+  return {
+    layout: ['cover', 'text'].includes(raw.layout) ? raw.layout : 'auto',
+    focus: Number.isFinite(raw.focus) ? Math.max(0, Math.min(100, raw.focus)) : 50,
+    action: ['play', 'detail', 'download'].includes(raw.action) ? raw.action : 'auto',
+  };
+}
+
+function profileFields(source) {
+  const legacy = String(source.tagline || '').match(/^作品集详情[：:]\s*链接[：:]\s*(https:\/\/pan\.baidu\.com\/\S+)\s+提取码[：:]\s*(\w+)\s*$/);
+  return {
+    tagline: legacy ? '' : cleanLine(source.tagline, 80),
+    portfolioUrl: cleanEntryUrl(legacy?.[1] ?? source.portfolioUrl),
+    accessCode: cleanLine(legacy?.[2] ?? source.accessCode, 24),
+    featuredKey: cleanLine(source.featuredKey, 160, 'auto'),
+    headline: cleanMultiline(source.headline, 80),
+  };
+}
+
 function normalizePick(raw, index) {
   if (!raw || typeof raw !== 'object') return null;
   const source = String(raw.source || '');
@@ -186,6 +205,7 @@ function normalizePick(raw, index) {
   return {
     source,
     id,
+    ...presentation(raw),
     section: workSection(raw.section),
     title: cleanLine(raw.title, 80),
     blurb: cleanLine(raw.blurb, 160),
@@ -202,6 +222,7 @@ function normalizeCustom(raw, index) {
   if (!title) return null;
   return {
     id,
+    ...presentation(raw),
     section: workSection(raw.section),
     title,
     blurb: cleanLine(raw.blurb, 160),
@@ -235,7 +256,7 @@ function normalizeContent(source) {
     combatLabInitialized: source.combatLabInitialized === true,
     name: cleanLine(source.name, 40, DEFAULT_RESUME.name),
     role: cleanLine(source.role, 40),
-    tagline: cleanLine(source.tagline, 80),
+    ...profileFields(source),
     bio: cleanMultiline(source.bio, 600),
     achievement: cleanLine(source.achievement, 180),
     heroCover: cleanCoverUrl(source.heroCover),
@@ -257,14 +278,24 @@ function initializeCombatLab(content) {
   return { ...content, combatLabInitialized: true, customs: [...customs, normalizeCustom({ ...COMBAT_LAB, order }, 0)] };
 }
 
+function editorialSections(content) {
+  const sections = normalizeSections(content.sections);
+  const original = ['works', 'prototypes', 'demos', 'experience', 'library'];
+  if (content.editorialOrder || !sections.every((section, i) => section.id === original[i] && section.order === i + 1)) return sections;
+  const [experience] = sections.splice(3, 1);
+  sections.splice(1, 0, experience);
+  return sections.map((section, i) => ({ ...section, order: i + 1 }));
+}
+
 function readResume() {
   const stored = getSetting('resume', {}) || {};
   if (stored.schema === 1) return { ...stored,
-    draft: initializeCombatLab({ ...stored.draft, sections: normalizeSections(stored.draft.sections) }),
-    live: stored.live ? initializeCombatLab({ ...stored.live, sections: normalizeSections(stored.live.sections) }) : null,
+    draft: initializeCombatLab({ ...stored.draft, sections: editorialSections(stored.draft) }),
+    live: stored.live ? initializeCombatLab({ ...stored.live, sections: editorialSections(stored.live) }) : null,
   };
   const published = stored.published === true;
   const legacy = normalizeContent({ ...DEFAULT_RESUME, ...stored });
+  legacy.sections = editorialSections(legacy);
   return {
     schema: 1, published, revision: 0, publishedAt: null,
     draft: initializeCombatLab({ ...legacy, customs: [normalizeCustom(RPG, 0), ...legacy.customs.filter((card) => card.id !== RPG_ID)] }),
@@ -274,13 +305,13 @@ function readResume() {
 
 export function getResumeSettings() {
   const { draft, published, revision, publishedAt } = readResume();
-  return { ...draft, published, revision, publishedAt };
+  return { ...draft, ...profileFields(draft), published, revision, publishedAt };
 }
 
 export function updateResumeSettings(body) {
   const current = readResume();
   if (body.revision !== current.revision) return false;
-  const draft = normalizeContent({ ...current.draft, ...body });
+  const draft = { ...normalizeContent({ ...current.draft, ...body }), editorialOrder: true };
   setSetting('resume', { ...current, draft, revision: current.revision + 1 });
   return true;
 }
@@ -404,6 +435,7 @@ function buildPublicCards(settings, { publishAssets = false } = {}) {
   for (const custom of settings.customs) {
     if (!custom.enabled) continue;
     cards.push({
+      ...presentation(custom),
       source: 'custom',
       id: custom.id,
       section: custom.id === RPG_ID ? 'prototypes' : workSection(custom.section),
@@ -432,7 +464,7 @@ function buildPublicCards(settings, { publishAssets = false } = {}) {
     } else if (pick?.coverUrl) {
       card.coverUrl = mapAssetUrl(pick.coverUrl, publishAssets);
     }
-    if (pick) card.section = workSection(pick.section);
+    if (pick) Object.assign(card, presentation(pick), { section: workSection(pick.section) });
   }
   const enabled = new Set(settings.sections.filter((section) => section.enabled).map((section) => section.id));
   cards.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'zh'));
@@ -441,6 +473,7 @@ function buildPublicCards(settings, { publishAssets = false } = {}) {
 
 function presentCard(card) {
   return {
+    ...presentation(card),
     source: card.source,
     id: card.id,
     title: card.title,
@@ -470,7 +503,7 @@ export function getPublicResume(preview = false) {
     profile: {
       name: settings.name,
       role: settings.role,
-      tagline: settings.tagline,
+      ...profileFields(settings),
       bio: settings.bio,
       achievement: settings.achievement,
       heroCover: mapAssetUrl(settings.heroCover, !preview),

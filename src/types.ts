@@ -434,7 +434,17 @@ export type ResumeFact = {
   detail: string;
 };
 
+export type ResumePresentation = {
+  layout?: 'auto' | 'text' | 'cover';
+  focus?: number;
+  action?: 'auto' | 'detail' | 'play' | 'download';
+};
+
 export type ResumeProfile = {
+  featuredKey?: string;
+  headline?: string;
+  portfolioUrl?: string;
+  accessCode?: string;
   name: string;
   role: string;
   tagline: string;
@@ -452,7 +462,7 @@ export type ResumeSection = {
   enabled: boolean;
 };
 
-export type ResumeCard = {
+export type ResumeCard = ResumePresentation & {
   source: ResumeSource;
   id: string;
   title: string;
@@ -485,7 +495,7 @@ export type ResumeDetail = ResumeCard & {
   libraryUrl: string;
 };
 
-export type ResumePick = {
+export type ResumePick = ResumePresentation & {
   source: Exclude<ResumeSource, 'custom'>;
   id: string;
   section?: ResumeWorkSection;
@@ -496,7 +506,7 @@ export type ResumePick = {
   coverUrl: string;
 };
 
-export type ResumeCustom = {
+export type ResumeCustom = ResumePresentation & {
   id: string;
   section?: ResumeWorkSection;
   title: string;

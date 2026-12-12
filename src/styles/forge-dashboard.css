@@ -115,3 +115,33 @@
   .fd-module-grid { grid-template-columns: 1fr; }
   .fd-footer { flex-direction: column; }
 }
+
+.fd-dashboard .fd-head { align-items: center; }
+.fd-dashboard .fd-head h1 { line-height: 1.25; letter-spacing: .01em; }
+.fd-dashboard .fd-head p { font-size: 15px; line-height: 1.75; }
+.fd-dashboard .fd-eyebrow { font-size: 12px; letter-spacing: .06em; }
+.fd-dashboard .btn, .fd-dashboard .fd-text-link { font-size: 14px; min-height: 38px; }
+.fd-dashboard .fd-section-head h2 { font: 600 25px/1.4 var(--font-display); }
+.fd-dashboard .project-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; }
+.fd-dashboard .project-card-title h3 { font-size: 19px; }
+.fd-dashboard .project-card-body p, .fd-dashboard .project-open-link { font-size: 14px; line-height: 1.7; }
+.fd-dashboard .project-kind { font-size: 12px; }
+.library-recent { margin-top: 36px; }
+.library-recent h2 { margin-bottom: 18px; }
+.library-recent button { width: 100%; padding: 16px 0; display: flex; justify-content: space-between; gap: 20px; border-top: 1px solid var(--line); font-size: 16px; text-align: left; }
+.library-recent button:hover { color: var(--accent); }
+.library-recent time { font-size: 13px; color: var(--muted); flex-shrink: 0; }
+@media (max-width: 680px) {
+  .fd-dashboard .fd-head { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .fd-dashboard .fd-head-actions { justify-content: flex-start; }
+}
+
+html[data-preset="paper"] .fd-dashboard .fd-head { position: relative; isolation: isolate; }
+html[data-preset="paper"] .fd-dashboard .fd-head::before {
+  content: ""; position: absolute; inset: -20px 14% 0 40%; z-index: -1;
+  background: url('/docs/decor/plum.png') right center / contain no-repeat;
+  opacity: .35; pointer-events: none;
+}
+@media (max-width: 680px) {
+  html[data-preset="paper"] .fd-dashboard .fd-head::before { inset: 0 0 0 58%; opacity: .22; }
+}

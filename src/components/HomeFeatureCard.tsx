@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import { api } from '../api';
 import { extractPlainText, firstImageUrl, formatRelativeTime } from '../utils';
@@ -18,7 +18,7 @@ export function HomeFeatureCard({ pages, home, mode, onNavigate }: Props) {
   const [details, setDetails] = useState<Record<string, PageDetail>>({});
   const [index, setIndex] = useState(0);
   const [flipping, setFlipping] = useState(false);
-  const timerRef = useRef<number | null>(null);
+
 
   const selected = pages.slice(0, 4);
   const current = selected[index] || selected[0];
@@ -46,32 +46,14 @@ export function HomeFeatureCard({ pages, home, mode, onNavigate }: Props) {
     return () => { cancelled = true; };
   }, [mode, selected.map((page) => page.id).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (selected.length < 2) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    timerRef.current = window.setInterval(() => {
-      move(1);
-    }, 5000);
-    return () => {
-      if (timerRef.current) window.clearInterval(timerRef.current);
-    };
-  }, [selected.length, index]); // eslint-disable-line react-hooks/exhaustive-deps
-
   if (!current) return null;
 
   function move(delta: number) {
-    if (flipping || selected.length < 2) return;
-    if (timerRef.current) window.clearInterval(timerRef.current);
-    setFlipping(true);
-    window.setTimeout(() => {
-      setIndex((value) => (value + delta + selected.length) % selected.length);
-      window.setTimeout(() => setFlipping(false), 360);
-    }, 260);
+    goTo((index + delta + selected.length) % selected.length);
   }
 
   function goTo(next: number) {
     if (flipping || next === index) return;
-    if (timerRef.current) window.clearInterval(timerRef.current);
     setFlipping(true);
     window.setTimeout(() => {
       setIndex(next);
@@ -103,30 +85,28 @@ export function HomeFeatureCard({ pages, home, mode, onNavigate }: Props) {
       ) : null}
       <div className="home-feature-preview">
         <div className="home-page-stack">
-          <button type="button" className="home-page-side" onClick={() => goTo((index - 1 + selected.length) % selected.length)} aria-label="上一页">
+          {selected.length > 1 && <button type="button" className="home-page-side" onClick={() => goTo((index - 1 + selected.length) % selected.length)} aria-label="上一页">
             <PageFace page={previous} detail={details[previous.id]} compact />
-          </button>
+          </button>}
           <button type="button" className={`home-page-main${flipping ? ' is-flipping' : ''}`} onClick={() => onNavigate(`/page/${current.id}`)} aria-label={`打开 ${current.title}`}>
             <PageFace page={current} detail={details[current.id]} />
           </button>
-          <button type="button" className="home-page-side" onClick={() => goTo((index + 1) % selected.length)} aria-label="下一页">
+          {selected.length > 1 && <button type="button" className="home-page-side" onClick={() => goTo((index + 1) % selected.length)} aria-label="下一页">
             <PageFace page={next} detail={details[next.id]} compact />
-          </button>
+          </button>}
         </div>
-        <div className="home-preview-nav">
+        {selected.length > 1 && <div className="home-preview-nav">
           <button type="button" onClick={() => move(-1)} aria-label="上一页"><ChevronLeft size={13} /></button>
           <span>{String(index + 1).padStart(2, '0')} / {String(selected.length).padStart(2, '0')}</span>
           <button type="button" onClick={() => move(1)} aria-label="下一页"><ChevronRight size={13} /></button>
-          <em>5s 自动 · 按钮重置</em>
-        </div>
+        </div>}
       </div>
       <div className="home-feature-copy">
-        <span className="home-feature-kicker">SELECTED PAGE / 当前页面</span>
+        <span className="home-feature-kicker">精选文章</span>
         <button type="button" className="home-feature-open" onClick={() => onNavigate(`/page/${current.id}`)}>继续阅读 ↗</button>
         <h2>{current.title}</h2>
         <p>{details[current.id]?.excerpt || '打开页面继续阅读。'}</p>
         <div className="home-feature-foot">
-          <span>来自 {current.icon || '页面'} · {formatRelativeTime(current.updatedAt)}</span>
           <time dateTime={current.updatedAt}>更新于 {new Date(current.updatedAt).toLocaleDateString('zh-CN')}</time>
         </div>
       </div>

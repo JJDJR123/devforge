@@ -20,7 +20,7 @@ export function FeaturedModulesRail({ modules, pages, home }: Props) {
     return (configured.length ? configured : modules).filter((module) => home.moduleCopy[module.id]?.visible !== false);
   }, [modules, home.featuredModuleIds, home.moduleCopy]);
 
-  if (!ordered.length) return null;
+
 
   const moduleCards = ordered.map((module, index) => {
     const copy = home.moduleCopy[module.id] || {};
@@ -58,7 +58,8 @@ export function FeaturedModulesRail({ modules, pages, home }: Props) {
 
   const allCards = [...moduleCards, ...linkCards];
 
-  const cards = (allCards.length >= 5 ? [...allCards, ...allCards] : allCards).map((card, index) => (
+  if (!allCards.length) return null;
+  const cards = allCards.map((card, index) => (
     <button
       type="button"
       className={`home-module-card${card.model ? ' is-model' : ''}`}
@@ -78,11 +79,8 @@ export function FeaturedModulesRail({ modules, pages, home }: Props) {
     <section className="home-modules-section">
       <div className="home-section-head">
         <h2>{home.modulesTitle || '精选模块'}</h2>
-        <span>{allCards.length >= 5 ? '缓慢移动 · 悬停暂停' : '模块不足 5 个 · 保持静止'}</span>
       </div>
-      <div className={`home-modules-viewport${allCards.length >= 5 ? ' is-moving' : ''}`}>
-        <div className="home-modules-track" style={allCards.length >= 5 ? { animationDuration: `${home.moduleSpeed || 42}s` } : undefined}>{cards}</div>
-      </div>
+      <div className="home-modules-track">{cards}</div>
     </section>
   );
 }

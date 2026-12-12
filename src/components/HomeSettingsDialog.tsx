@@ -155,7 +155,7 @@ export function HomeSettingsDialog({ onClose }: { onClose: () => void }) {
           </section>
 
           <section className="home-settings-block">
-            <div className="home-settings-block-head"><div><h3>精选模块</h3><p>选择要出现在首页的模块，可修改标题和说明；少于 5 个时不会自动移动。</p></div><span>{draft.featuredModuleIds.length} 个</span></div>
+            <div className="home-settings-block-head"><div><h3>精选模块</h3><p>选择要出现在首页的模块，可修改标题和说明。</p></div><span>{draft.featuredModuleIds.length} 个</span></div>
             <label className="home-settings-title-field"><span>区块标题</span><input value={draft.modulesTitle || ''} maxLength={20} placeholder="精选模块" onChange={(event) => setDraft((current) => ({ ...current, modulesTitle: event.target.value }))} /></label>
             <div className="home-settings-list">
               {modules.map((module) => (
@@ -204,16 +204,12 @@ export function HomeSettingsDialog({ onClose }: { onClose: () => void }) {
                 })}
               </div>
             ) : null}
-            <label className="home-settings-speed">移动速度
-              <input type="range" min="8" max="120" step="1" value={draft.moduleSpeed || 42} onChange={(event) => setDraft((current) => ({ ...current, moduleSpeed: Number(event.target.value) }))} />
-              <span>{draft.moduleSpeed || 42} 秒 / 轮</span>
-            </label>
-            <small className="home-settings-hint">数值越大越慢；少于 5 个模块时不会移动。</small>
+
           </section>
 
           <section className="home-settings-block">
             <div className="home-settings-block-head">
-              <div><h3>自定义精选卡片</h3><p>添加站内页面、游戏、模型或外部链接。卡片会出现在「精选模块」轨道里。</p></div>
+              <div><h3>自定义精选卡片</h3><p>添加站内页面、游戏、模型或外部链接。卡片会出现在「精选模块」目录里。</p></div>
               <span>{draft.featuredLinks.length}/8</span>
             </div>
             <div className="home-featured-actions">

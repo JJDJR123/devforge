@@ -245,3 +245,18 @@
 .app-shell.planning-mode:not(.sidebar-open) .sidebar { display: none; }
 .app-shell.planning-mode .topbar-menu { display: inline-flex; }
 
+
+.app-shell .sidebar :is(.side-module-name, .side-page-title, .search-box, .nav-item, .btn-new-page) { font-size: 13px; }
+.app-shell .sidebar :is(.sidebar-tree-head, .side-module-count, .tree-count, .public-sidebar-note) { font-size: 12px; }
+.app-shell .sidebar :is(.side-module-head, .side-page-row, .nav-item, .search-box) { min-height: 36px; }
+.app-shell .topbar :is(.topbar-nav-item, .topbar-crumb, .public-topbar-badge, .topbar-connection) { font-size: 12px; }
+.app-shell .topbar-nav-item em { font-size: 10px; }
+.app-shell .topbar-nav-item { min-height: 34px; }
+@media (hover: none) {
+  .sidebar .side-mini-btn { opacity: 1; min-width: 30px; min-height: 34px; }
+  .app-shell .sidebar :is(.side-module-head, .side-page-row) { min-height: 42px; }
+}
+@media (max-width: 680px) {
+  .public-topbar .public-topbar-badge { display: none; }
+  .public-topbar .topbar-search { min-width: 38px; }
+}

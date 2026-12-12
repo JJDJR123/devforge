@@ -23,7 +23,7 @@ type Catalog = {
   portfolio: ResumeCatalogPortfolio[];
 };
 
-type PickDraft = Pick<ResumePick, 'enabled' | 'order' | 'title' | 'blurb' | 'coverUrl' | 'section'>;
+type PickDraft = Pick<ResumePick, 'enabled' | 'order' | 'title' | 'blurb' | 'coverUrl' | 'section' | 'layout' | 'focus' | 'action'>;
 
 const EMPTY_SETTINGS: ResumeSettings = {
   published: false, revision: 0, publishedAt: null, sections: [], facts: [], achievement: '', heroCover: '', libraryIntro: '',
@@ -64,7 +64,7 @@ function draftsFrom(settings: ResumeSettings, catalog: Catalog): Record<string, 
   const saved = new Map(settings.picks.map((pick) => [pickKey(pick.source, pick.id), pick]));
   return Object.fromEntries(catalogItems(catalog).map(({ key }, index) => {
     const pick = saved.get(key);
-    return [key, { enabled: Boolean(pick?.enabled), order: pick?.order ?? index + 1, title: pick?.title ?? '', blurb: pick?.blurb ?? '', coverUrl: pick?.coverUrl ?? '', section: pick?.section ?? 'works' }];
+    return [key, { layout: pick?.layout, focus: pick?.focus, action: pick?.action, enabled: Boolean(pick?.enabled), order: pick?.order ?? index + 1, title: pick?.title ?? '', blurb: pick?.blurb ?? '', coverUrl: pick?.coverUrl ?? '', section: pick?.section ?? 'works' }];
   }));
 }
 
@@ -158,6 +158,10 @@ export function HiringView() {
   }
 
   async function persist() {
+    if (settings.portfolioUrl && !/^(https:\/\/[^\s/]+|\/(?!\/))/.test(settings.portfolioUrl.trim())) {
+      setFeedback({ text: '完整作品集链接请使用 HTTPS 或站内地址。', error: true });
+      return false;
+    }
     const incomplete = customs.find((item) => item.enabled && !item.title.trim());
     if (incomplete) {
       setFeedback({ text: '要展示的自定义条目需要标题。', error: true });
@@ -277,6 +281,7 @@ export function HiringView() {
           <label className="hire-field full">详情正文
             <textarea value={item.body} onChange={(event) => updateCustom(item.id, { body: event.target.value })} />
           </label>
+          <PresentationFields value={item} change={(patch) => updateCustom(item.id, patch)} playable={isRpg || item.id === '79dbd1c7-87ed-4fac-a99a-46d0df35c5c3'} />
           <CoverField value={item.coverUrl} change={(coverUrl) => updateCustom(item.id, { coverUrl })}
             upload={(file) => void uploadCover(file, (coverUrl) => updateCustom(item.id, { coverUrl }))} />
           <label className="hire-field">无图片时的封面字
@@ -350,6 +355,27 @@ export function HiringView() {
 
           {active.id === 'hero' ? (
         <div className="hire-grid">
+          <label className="hire-field">首屏主推作品
+            <select value={settings.featuredKey || 'auto'} onChange={(event) => setSettings({ ...settings, featuredKey: event.target.value })}>
+              <option value="auto">自动选择首个可玩 Demo</option>
+              {settings.featuredKey && !['off', 'auto'].includes(settings.featuredKey) &&
+                !selected.some((item) => item.available && item.key === settings.featuredKey) &&
+                !customs.some((item) => item.enabled && 'custom:' + item.id === settings.featuredKey) &&
+                <option value={settings.featuredKey}>原主推作品已移除，请重新选择</option>}
+              <option value="off">关闭主推，展示个人简介</option>
+              {selected.filter((item) => item.available).map((item) => <option key={item.key} value={item.key}>{drafts[item.key].title || item.title}</option>)}
+              {customs.filter((item) => item.enabled && item.title).map((item) => <option key={item.id} value={'custom:' + item.id}>{item.title}</option>)}
+            </select>
+          </label>
+          <label className="hire-field">首屏大标题
+            <textarea maxLength={80} placeholder="留空时跟随主推作品，可换行" value={settings.headline || ''} onChange={(event) => setSettings({ ...settings, headline: event.target.value })} />
+          </label>
+          <label className="hire-field">完整作品集链接
+            <input placeholder="https://…" value={settings.portfolioUrl || ''} onChange={(event) => setSettings({ ...settings, portfolioUrl: event.target.value })} />
+          </label>
+          <label className="hire-field">提取码
+            <input maxLength={24} value={settings.accessCode || ''} onChange={(event) => setSettings({ ...settings, accessCode: event.target.value })} />
+          </label>
           <label className="hire-field">姓名
             <input type="text" value={settings.name} onChange={(event) => setSettings({ ...settings, name: event.target.value })} />
           </label>
@@ -412,6 +438,7 @@ export function HiringView() {
                         <label className="hire-field full">卡片简介
                           <input value={draft.blurb} placeholder="留空时沿用原内容摘要" onChange={(event) => updateDraft(key, { blurb: event.target.value })} />
                         </label>
+                        <PresentationFields value={draft} playable={key.startsWith('project:')} file={key.startsWith('portfolio:')} change={(patch) => updateDraft(key, patch)} />
                         <CoverField value={draft.coverUrl} change={(coverUrl) => updateDraft(key, { coverUrl })}
                           upload={(file) => void uploadCover(file, (coverUrl) => updateDraft(key, { coverUrl }))} />
                       </div>
@@ -441,7 +468,8 @@ export function HiringView() {
           <div className="hire-grid hire-section-settings" key={index}>
             {([['when', '时间'], ['title', '项目与职责'], ['detail', '交付与结果']] as const).map(([field, label]) => (
               <label className="hire-field" key={field}>{label}
-                <input value={fact[field]} onChange={(event) => setSettings({ ...settings, facts: settings.facts.map((entry, position) => position === index ? { ...entry, [field]: event.target.value } : entry) })} />
+                {field === 'detail' ? <textarea rows={6} maxLength={320} value={fact.detail} onChange={(event) => setSettings({ ...settings, facts: settings.facts.map((entry, position) => position === index ? { ...entry, detail: event.target.value } : entry) })} /> :
+                <input value={fact[field]} onChange={(event) => setSettings({ ...settings, facts: settings.facts.map((entry, position) => position === index ? { ...entry, [field]: event.target.value } : entry) })} />}
               </label>
             ))}
             <button type="button" className="resume-btn" onClick={() => setSettings({ ...settings, facts: settings.facts.filter((_, position) => position !== index) })}>移除经历</button>
@@ -457,6 +485,31 @@ export function HiringView() {
       </div>
     </fieldset>
   );
+}
+
+function PresentationFields({ value, change, playable, file }: {
+  value: PickDraft | ResumeCustom;
+  change: (patch: import('../types').ResumePresentation) => void;
+  playable: boolean;
+  file?: boolean;
+}) {
+  return <>
+    <label className="hire-field">展示形式
+      <select value={value.layout || 'auto'} onChange={(event) => change({ layout: event.target.value as PickDraft['layout'] })}>
+        <option value="auto">跟随栏目</option><option value="text">文字索引</option><option value="cover">图文封面</option>
+      </select>
+    </label>
+    <label className="hire-field">主要操作
+      <select value={value.action || 'auto'} onChange={(event) => change({ action: event.target.value as PickDraft['action'] })}>
+        <option value="auto">自动</option><option value="detail">阅读详情</option>
+        {playable && <option value="play">试玩</option>}
+        {file && <option value="download">下载</option>}
+      </select>
+    </label>
+    {value.layout !== 'text' && <label className="hire-field full">封面垂直焦点 · {value.focus ?? 50}%
+      <input type="range" min="0" max="100" value={value.focus ?? 50} onChange={(event) => change({ focus: Number(event.target.value) })} />
+    </label>}
+  </>;
 }
 
 function CoverField({ value, change, upload }: { value: string; change: (value: string) => void; upload: (file: File) => void }) {
