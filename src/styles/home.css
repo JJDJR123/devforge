@@ -77,7 +77,9 @@
 .home-preview-nav button { width: 36px; height: 36px; display: grid; place-items: center; color: var(--text); border: 1px solid rgba(255,248,236,.55); border-radius: 4px; background: var(--surface-2); }
 .home-preview-nav button:hover { border-color: #fff8ec; background: var(--red); }
 .home-preview-nav span { font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; }
-.home-feature-copy { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; padding: 23px 30px 18px 32px; border-left: 1px dashed var(--line-strong); background: var(--surface); }
+.home-feature-copy { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; padding: 23px 30px 18px 32px; border-left: 1px dashed var(--line-strong); }
+.home-feature-bg ~ .home-feature-copy { text-shadow: 0 0 2px var(--surface), 0 0 5px var(--surface); }
+.home-feature-bg ~ .home-feature-copy p { color: var(--text-soft); }
 .home-feature-kicker { color: var(--faint); font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
 .home-feature-open { position: absolute; top: 22px; right: 30px; color: var(--accent); font-size: 14px; }
 .home-feature-open:hover { color: var(--red-deep); }
